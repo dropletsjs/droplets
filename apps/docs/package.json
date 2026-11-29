@@ -5,8 +5,8 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "dev": "node scripts/errors.mjs && node scripts/dev.mjs",
-    "build": "node scripts/errors.mjs && node scripts/with-demo.mjs astro build",
+    "dev": "node scripts/errors.mjs && node scripts/changelog.mjs && node scripts/dev.mjs",
+    "build": "node scripts/errors.mjs && node scripts/changelog.mjs && node scripts/with-demo.mjs astro build",
     "preview": "astro preview",
     "deploy:cloudflare": "wrangler deploy",
     "clean": "rm -rf dist .astro node_modules/.astro",
