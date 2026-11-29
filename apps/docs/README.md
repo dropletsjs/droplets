@@ -35,7 +35,7 @@ is listed in `astro.config.mjs`; a new page goes there too, since the pages'
 5. In the browser
 6. Deployment
 7. Security
-8. Reference (API, contributing)
+8. Reference (API, contributing, changelog)
 
 Link between pages with root-relative paths (`/guides/configuration/`). The
 build prefixes them with the site's base path (`src/plugins/base-links.mjs`),
@@ -257,8 +257,9 @@ The output directory is `apps/docs/dist`; Node 22 or newer.
 
 ## Facts
 
-- `pnpm docs:dev` runs `node scripts/errors.mjs`, then `node scripts/dev.mjs`, in this package. `../../package.json:21`, `package.json:8`
-- `pnpm docs:build` runs `node scripts/errors.mjs`, then `node scripts/with-demo.mjs astro build`. `../../package.json:22`, `package.json:9`
+- `pnpm docs:dev` runs `node scripts/errors.mjs`, `node scripts/changelog.mjs`, then `node scripts/dev.mjs`, in this package. `../../package.json:21`, `package.json:8`
+- `pnpm docs:build` runs `node scripts/errors.mjs`, `node scripts/changelog.mjs`, then `node scripts/with-demo.mjs astro build`. `../../package.json:22`, `package.json:9`
+- The Changelog page (`/reference/changelog/`, last in Reference) is written by `scripts/changelog.mjs` from `../../packages/droplets/CHANGELOG.md`, resolved through the `@dropletsjs/droplets` dev dependency, and gitignored; each changeset's commit hash becomes a link to the commit on GitHub. `scripts/changelog.mjs:10`, `scripts/changelog.mjs:12`, `scripts/changelog.mjs:42`, `astro.config.mjs:110`, `../../.gitignore:68`
 - `pnpm docs:check-csp` runs `scripts/csp-hashes.mjs`. `../../package.json:24`
 - Docs `typecheck` is `astro check`. `package.json:13`
 - Docs `deploy:cloudflare` runs `wrangler deploy` (the declared `wrangler` dev dependency) and builds nothing. `package.json:11`
@@ -267,25 +268,25 @@ The output directory is `apps/docs/dist`; Node 22 or newer.
 - `deploy-docs` runs in the GitHub environment `cloudflare`, with no dependency cache; the Cloudflare credentials reach the deploy step only. `../../.github/workflows/ci.yml:296`, `../../.github/workflows/ci.yml:339`, `../../.github/workflows/ci.yml:340`
 - Node version: the repository requires Node 22 or newer. `../../package.json:9`
 - Content collection: Starlight's `docsLoader()`, which reads `src/content/docs/` only. `src/content.config.ts:6`
-- Sidebar order is the `sidebar` constant, passed to Starlight; the "Next" links, the sections of `llms.txt` and the page order of `llms-full.txt` follow it. `astro.config.mjs:50`, `astro.config.mjs:156`, `astro.config.mjs:131`, `astro.config.mjs:167`
+- Sidebar order is the `sidebar` constant, passed to Starlight; the "Next" links, the sections of `llms.txt` and the page order of `llms-full.txt` follow it. `astro.config.mjs:50`, `astro.config.mjs:157`, `astro.config.mjs:132`, `astro.config.mjs:168`
 - Sidebar groups, in order: Start here, Writing droplets, Renderers, Integrating, In the browser, Deployment, Security, Reference. `astro.config.mjs:52`, `astro.config.mjs:56`, `astro.config.mjs:70`, `astro.config.mjs:86`, `astro.config.mjs:99`, `astro.config.mjs:100`, `astro.config.mjs:101`, `astro.config.mjs:103`
 - Sidebar Renderers group: Overview, Svelte, Vue, React, Preact, Solid, Hono JSX, Handlebars, Lit, plain script; collapsed. `astro.config.mjs:70`, `astro.config.mjs:71`
 - Sidebar Integrating group: any stack, a client-only page, HTTP contract, Hosts (collapsed: Overview, one group per language from `examples/hosts/hosts.json` with a page per built host, WordPress a link to its tutorial, then the shop demo), WordPress. `astro.config.mjs:31`, `astro.config.mjs:86`, `astro.config.mjs:92`, `astro.config.mjs:96`
 - `DOCS_SITE` defaults to `https://dropletsjs.dev`, `DOCS_BASE` to `/`. `astro.config.mjs:13`, `astro.config.mjs:14`
-- `trailingSlash` is `"always"`. `astro.config.mjs:121`
+- `trailingSlash` is `"always"`. `astro.config.mjs:122`
 - Component scripts of `src/components/*.astro` are never inlined (`assetsInlineLimit` returns `false` for them). `astro.config.mjs:24`, `astro.config.mjs:27`
-- `vite` stays external at prerender time, for `AddRenderer`'s `parseAst`. `astro.config.mjs:126`
+- `vite` stays external at prerender time, for `AddRenderer`'s `parseAst`. `astro.config.mjs:127`
 - Sidebar Start here group: what is a droplet, ways to use Droplets, getting started, manual setup. `astro.config.mjs:52`
 - Sidebar Writing droplets group: writing droplets, styling, shared libraries (import maps), actions, prerendering, errors, server code, development, configuration. `astro.config.mjs:56`
-- `starlight-llms-txt` writes `/llms.txt`, `/llms-full.txt`, `/llms-small.txt` and the sets `/_llms-txt/renderers.txt` and `/_llms-txt/known-hosts.txt` at build, pages in sidebar order (`promote`). `astro.config.mjs:165`, `astro.config.mjs:167`, `astro.config.mjs:173`
-- `src/plugins/llms-txt.mjs` (`llmsTxt`) rewrites those files after the build (`astro:build:done`), then checks them. `astro.config.mjs:130`, `src/plugins/llms-txt.mjs:58`
+- `starlight-llms-txt` writes `/llms.txt`, `/llms-full.txt`, `/llms-small.txt` and the sets `/_llms-txt/renderers.txt` and `/_llms-txt/known-hosts.txt` at build, pages in sidebar order (`promote`). `astro.config.mjs:166`, `astro.config.mjs:168`, `astro.config.mjs:174`
+- `src/plugins/llms-txt.mjs` (`llmsTxt`) rewrites those files after the build (`astro:build:done`), then checks them. `astro.config.mjs:131`, `src/plugins/llms-txt.mjs:58`
 - `llms.txt`: the title, the home page's hero tagline as the summary, `llmsDetails` (what Droplets is, its essentials and the Markdown twins), the documentation sets, one section per sidebar group with each page's title, the absolute URL of its Markdown twin and its `description`, then the optional links. `src/plugins/llms-txt.mjs:22`, `src/plugins/llms-txt.mjs:115`, `src/plugins/llms-txt.mjs:238`, `src/plugins/llms-txt.mjs:258`
 - In `llms-full.txt`, `llms-small.txt` and the sets, every page starts with its title, `Source: <its URL>` and its description. `src/plugins/llms-txt.mjs:156`
 - In those files, root-relative and `#` links are absolute on `DOCS_SITE` and `DOCS_BASE`, table cells carry no padding, no two blank lines follow each other (code included) and a heading with nothing under it is dropped. `src/plugins/llms-txt.mjs:145`, `src/plugins/llms-txt.mjs:180`, `src/plugins/llms-txt.mjs:215`, `src/plugins/llms-txt.mjs:229`
-- The pages are told apart by `LLMS_PAGE_BREAK`, the plugin's `pageSeparator`; the outputs separate them by a blank line. `src/plugins/llms-txt.mjs:19`, `astro.config.mjs:168`
-- `llms-*.txt` leave out the section "A note from the author" of `start/what-is-a-droplet` (`omit`). `astro.config.mjs:133`, `src/plugins/llms-txt.mjs:204`
-- `llms-small.txt` leaves out the renderer pages but the overview, the known hosts and the WordPress tutorial (`exclude`), and notes and tips (the plugin's default); it keeps its lines and the `<details>` (`minify`). Its `<SYSTEM>` line names the pages it leaves out. `astro.config.mjs:170`, `astro.config.mjs:172`, `src/plugins/llms-txt.mjs:97`
-- `llms-*.txt` leave out the live droplets (`.live-droplet`), the Examples box (`.droplet-examples`), the heading anchor links (`.sl-anchor-link`), every `img`, the tour video (`.droplet-tour`), the host recordings and screenshots (`.host-demo`), the host gallery (`.host-grid`), the fragment anatomy's mock-up and hint (`.ax-mock`, `.ax-hint`), the diagram figures (`.dg`) and a page's sentences about what is on screen (`.screen-only`, the lead-ins of `hello` and the Examples box). `astro.config.mjs:205`
+- The pages are told apart by `LLMS_PAGE_BREAK`, the plugin's `pageSeparator`; the outputs separate them by a blank line. `src/plugins/llms-txt.mjs:19`, `astro.config.mjs:169`
+- `llms-*.txt` leave out the section "A note from the author" of `start/what-is-a-droplet` (`omit`). `astro.config.mjs:134`, `src/plugins/llms-txt.mjs:204`
+- `llms-small.txt` leaves out the renderer pages but the overview, the known hosts and the WordPress tutorial (`exclude`), and notes and tips (the plugin's default); it keeps its lines and the `<details>` (`minify`). Its `<SYSTEM>` line names the pages it leaves out. `astro.config.mjs:171`, `astro.config.mjs:173`, `src/plugins/llms-txt.mjs:97`
+- `llms-*.txt` leave out the live droplets (`.live-droplet`), the Examples box (`.droplet-examples`), the heading anchor links (`.sl-anchor-link`), every `img`, the tour video (`.droplet-tour`), the host recordings and screenshots (`.host-demo`), the host gallery (`.host-grid`), the fragment anatomy's mock-up and hint (`.ax-mock`, `.ax-hint`), the diagram figures (`.dg`) and a page's sentences about what is on screen (`.screen-only`, the lead-ins of `hello` and the Examples box). `astro.config.mjs:206`
 - A diagram rendered for `llms-*.txt` (its page's URL ends in `.txt`) writes `**Diagram: <title>.** <desc>` in place of the figure. `src/components/Diagram.astro:41`, `src/components/Diagram.astro:52`
 - The docs build fails when a page is not in the sidebar, two pages share a title, `llms.txt` lacks a sidebar page, an `omit` heading is gone, or a line outside code in `llms-full.txt`, `llms-small.txt` or a set has a link without a scheme, an image, or "Full screen", "Download as SVG", "Section titled" or "Hover, focus or tap". `src/plugins/llms-txt.mjs:65`, `src/plugins/llms-txt.mjs:78`, `src/plugins/llms-txt.mjs:286`, `src/plugins/llms-txt.mjs:38`
 - Base links: after the build, root-relative `<a href>` get the `base` prefix; nothing changes when `base` is `/`. `src/plugins/base-links.mjs:23`, `src/plugins/base-links.mjs:24`
@@ -354,7 +355,7 @@ The output directory is `apps/docs/dist`; Node 22 or newer.
 - Tour video `public/hosts/tour.mp4` plays with `tour.webp` as its poster on the home page. `src/components/DropletTour.astro:15`, `src/content/docs/index.mdx:61`
 - Site title and description (103 characters, whole in link previews) live in `site.mjs`, read by `astro.config.mjs`; `scripts/og/render.mjs` reads the title and the `ogImage` text. `site.mjs:3`, `site.mjs:6`, `site.mjs:11`, `astro.config.mjs:6`, `scripts/og/render.mjs:10`
 - Home page `<title>`, `og:title` and `twitter:title`: "Droplets: server-rendered components for any stack", from its frontmatter `head`. `src/content/docs/index.mdx:6`
-- Every page's head: `og:image` and `twitter:image` (absolute, `<DOCS_SITE><DOCS_BASE>og.png`), `og:image:width` 1200, `og:image:height` 630, `og:image:alt` and `twitter:image:alt`; Starlight writes `twitter:card` `summary_large_image`. `astro.config.mjs:17`, `astro.config.mjs:142`, `site.mjs:10`
+- Every page's head: `og:image` and `twitter:image` (absolute, `<DOCS_SITE><DOCS_BASE>og.png`), `og:image:width` 1200, `og:image:height` 630, `og:image:alt` and `twitter:image:alt`; Starlight writes `twitter:card` `summary_large_image`. `astro.config.mjs:17`, `astro.config.mjs:143`, `site.mjs:10`
 - Share image: `scripts/og/render.mjs` writes `public/og.png`, 1200×630, in Chromium, the drop taken from `public/favicon.svg`. `scripts/og/render.mjs:16`, `scripts/og/render.mjs:18`, `scripts/og/render.mjs:51`
 - `public/robots.txt`: `User-agent: *`, `Allow: /`, `Sitemap: https://dropletsjs.dev/sitemap-index.xml`. `public/robots.txt:1`
 - Worker `dropletsjs-docs` serves `./dist` as assets only, on the custom domain `dropletsjs.dev`. `wrangler.jsonc:4`, `wrangler.jsonc:8`, `wrangler.jsonc:22`
@@ -363,9 +364,9 @@ The output directory is `apps/docs/dist`; Node 22 or newer.
 - Markdown twin: every page's Markdown is `/<slug>.md` (`/guides/configuration.md`), the home page's `/index.md`, on `DOCS_BASE`. `src/plugins/markdown-twin.mjs:9`, `src/plugins/markdown-twin.mjs:16`
 - Markdown twins are written after the build from the finished pages of `llms-full.txt`, one file each: the same text, cleaned the same way (title, `Source:` URL, summary; no live droplets, heading anchors or images; diagrams as their description; `omit` applied). `src/plugins/llms-txt.mjs:83`, `src/plugins/llms-txt.mjs:105`
 - Markdown twins go through the same checks as `llms-full.txt` (absolute links, no image, no UI text). `src/plugins/llms-txt.mjs:119`, `src/plugins/llms-txt.mjs:286`
-- Every page's head has `<link rel="alternate" type="text/markdown" href="<DOCS_BASE><slug>.md">`, added by the route middleware; Starlight's 404 page has none. `astro.config.mjs:158`, `src/route-data.ts:7`
+- Every page's head has `<link rel="alternate" type="text/markdown" href="<DOCS_BASE><slug>.md">`, added by the route middleware; Starlight's 404 page has none. `astro.config.mjs:159`, `src/route-data.ts:7`
 - The docs build fails when a built page (`<slug>/index.html`, `404.html` aside) has no Markdown twin, or not exactly one alternate link naming it, or a twin has no page. `src/plugins/llms-txt.mjs:124`, `src/plugins/llms-txt.mjs:324`
-- Page actions: "Copy as Markdown" (a button) and "View as Markdown" (a link to the twin) under every page's title, and under the home page's hero; none on 404. `src/components/PageActions.astro:15`, `src/components/PageTitle.astro:7`, `src/components/Hero.astro:8`, `astro.config.mjs:160`, `astro.config.mjs:161`
+- Page actions: "Copy as Markdown" (a button) and "View as Markdown" (a link to the twin) under every page's title, and under the home page's hero; none on 404. `src/components/PageActions.astro:15`, `src/components/PageTitle.astro:7`, `src/components/Hero.astro:8`, `astro.config.mjs:161`, `astro.config.mjs:162`
 - "Copy as Markdown" fetches the twin and writes it with a `ClipboardItem` holding the fetch's promise (Safari keeps the click's activation), `writeText` where `ClipboardItem` is missing; the result goes to a `role="status"` region and the button's label for 2 s. `src/components/PageActions.astro:46`, `src/components/PageActions.astro:48`, `src/components/PageActions.astro:30`, `src/components/PageActions.astro:36`
 - The copy button takes its place hidden (`visibility`) until its script runs, and its three labels share one grid cell, so nothing moves. `src/components/PageActions.astro:110`, `src/components/PageActions.astro:121`
 - The page actions are left out of the search index (`data-pagefind-ignore`) and their script is bundled to `/_astro/`, so the CSP hashes do not change. `src/components/PageActions.astro:15`, `astro.config.mjs:27`

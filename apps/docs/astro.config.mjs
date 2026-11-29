@@ -107,6 +107,7 @@ const sidebar = [
         ? [{ label: "Error codes", collapsed: true, items: [{ label: "Overview", slug: "errors" }, ...errorCodes] }]
         : []),
       "reference/contributing",
+      "reference/changelog",
     ],
   },
 ];
