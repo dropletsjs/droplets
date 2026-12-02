@@ -120,9 +120,14 @@ export const load = ({ props }: LoadEvent) => {
   warns and is ignored; flags on `+error.*` warn and are ignored (the error page
   follows the droplet's flags). Defaults: `ssr = true`, `hydrate = true`,
   `prerender = false`.
-- The server load's result is inlined into the fragment; hydration needs no
-  second request. A load may return promises; a droplet mounted from scratch
-  gets `data` as a promise.
+- With a server render the fragment carries `load`'s result (`+droplet.ts`,
+  else the server load's) as `data-droplet-payload="data"`; hydration runs no
+  load and needs no second request. With `ssr = false`, `?noSSR` or
+  `render.rerunLoad` true, a droplet with a `+droplet.ts` load gets the server
+  data as `data-droplet-payload="server"` and the browser runs `load` on it.
+  A fragment never carries both. A load's top-level promise fields are
+  awaited before the server render and before hydration; a droplet mounted
+  from scratch gets `data` as a promise.
 - `error()` and `redirect()` answer like an endpoint. Anything else a load
   throws goes through `handleError` to `+error.*`.
 - `actions` in `+droplet.server.ts` take form posts; `actionUrl()` from
