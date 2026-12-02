@@ -37,7 +37,9 @@ What ships is described by the guides at https://dropletsjs.dev; where the two d
   built-in, refused at build and in dev with the chain. Under `vite dev` the
   server encodes the next request with an edit; the page reloads by
   `dev.strategy` (`droplets:hooks`).
-- The data/server payload split comes in a later step of 1.0.3.
+- The data/server payload split is built in 1.0.3: the `data` payload holds
+  `load`'s result, the `server` payload the server data when the server did
+  not run `load`; a fragment never carries both.
 
 ## The droplet location: `x-droplet-location` and the forwarded headers (built 2026-11-11)
 
