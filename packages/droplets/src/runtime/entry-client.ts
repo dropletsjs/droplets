@@ -1145,19 +1145,28 @@ export class DjsDropletElement extends HTMLElement {
   async #showError({ droplet, contentRoot, mod, error, reset, run }: ShowErrorInput): Promise<boolean> {
     if (reset || contentRoot.childNodes.length === 0) await this.#stylesheetReady();
     if (run !== this._run) return false;
-    await this.#destroyInstance({ fallbackUnmount: mod.unmount });
-    if (run !== this._run) return false;
-    if (reset) contentRoot.replaceChildren();
+    if (reset) {
+      await this.#destroyInstance({ fallbackUnmount: mod.unmount });
+      if (run !== this._run) return false;
+      contentRoot.replaceChildren();
+    }
     let shown: unknown;
     try {
       shown = mod.handleError ? await mod.handleError(error) : error;
     } catch (handleError) {
       if (run !== this._run) return false;
       console.error(formatMessage({ message: HANDLE_ERROR_THREW_IN_BROWSER, droplet }), handleError);
+      if (!reset) await this.#destroyInstance({ fallbackUnmount: mod.unmount });
+      if (run !== this._run) return false;
       contentRoot.replaceChildren();
       return false;
     }
     if (run !== this._run) return false;
+    // Hydrating: what is there stays in view until the error page is ready, as in `#render`.
+    if (!reset) {
+      await this.#destroyInstance({ fallbackUnmount: mod.unmount });
+      if (run !== this._run) return false;
+    }
     try {
       this.#parkContainer();
       const instance = (await mod.renderError?.(contentRoot, shown, this.#childrenHost(), this.#renderInfo({ contentRoot }))) ?? null;

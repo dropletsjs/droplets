@@ -1122,6 +1122,55 @@ describe("children", () => {
     expect(el.querySelectorAll("p").length).toBe(1);
   });
 
+  it("keeps a server-rendered error page and its children in view until a slow handleError is through", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    let release!: () => void;
+    const fake = markerModule({
+      handleError: vi.fn(async (error: unknown) => {
+        await new Promise<void>((r) => (release = r));
+        return error;
+      }),
+    });
+    const el = mount(
+      '<djs-droplet data-droplet="hello" data-droplet-error>' +
+        `<script type="application/text" data-droplet-payload="data">${encode({ error: { message: "Sorry" } })}</script>` +
+        '<div data-droplet-entry><p>Sorry</p><div data-droplet-children style="display: contents"></div></div>' +
+        "<div data-droplet-slot><p>kid</p></div></djs-droplet>",
+    );
+    const container = filledIn(el) ?? expect.unreachable("the container");
+    await tick();
+    expect(fake.handleError).toHaveBeenCalledOnce();
+    expect(fake.renderError).not.toHaveBeenCalled();
+    expect(filledIn(el)).toBe(container);
+    expect(container.hidden).toBe(false);
+    expect(el.querySelector("[data-droplet-entry] > p")?.textContent).toBe("Sorry");
+    release();
+    await tick();
+    expect(fake.renderError).toHaveBeenCalledOnce();
+    expect(filledIn(el)).toBe(container);
+    expect(container.hidden).toBe(false);
+  });
+
+  it("parks the children and empties a server-rendered error page when handleError throws", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const fake = markerModule({ handleError: vi.fn(async () => Promise.reject(new Error("handler broke"))) });
+    const el = mount(
+      '<djs-droplet data-droplet="hello" data-droplet-error>' +
+        `<script type="application/text" data-droplet-payload="data">${encode({ error: { message: "Sorry" } })}</script>` +
+        '<div data-droplet-entry><p>Sorry</p><div data-droplet-children style="display: contents"></div></div>' +
+        "<div data-droplet-slot><p>kid</p></div></djs-droplet>",
+    );
+    const container = filledIn(el) ?? expect.unreachable("the container");
+    await tick();
+    expect(fake.renderError).not.toHaveBeenCalled();
+    expect(el.querySelector("[data-droplet-entry]")?.childNodes.length).toBe(0);
+    // Nothing rendered: the children show under the element, as they were.
+    expect(parkedIn(el)).toBe(container);
+    expect(container.hidden).toBe(false);
+    expect(container.innerHTML).toBe("<p>kid</p>");
+  });
+
   it("keeps the container hidden under the element when the server HTML has no marker", async () => {
     vi.stubGlobal("fetch", vi.fn());
     // hello hydrates, clock does not; neither rendered its children.
