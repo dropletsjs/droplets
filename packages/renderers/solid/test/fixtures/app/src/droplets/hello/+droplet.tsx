@@ -1,10 +1,11 @@
 import { createResource, createSignal } from "solid-js";
 import type { DropletProps } from "@dropletsjs/renderer-solid";
+import { promised } from "../../hooks.ts";
 
 export const ssr = true;
 export const hydrate = true;
 
-type Data = { greeting: string; kinds: string };
+type Data = { greeting: string; kinds: string; later: Promise<string>; deep: { list: Promise<string>[] } };
 
 export default function Hello(props: DropletProps<Data>) {
   const [clicks, setClicks] = createSignal(0);
@@ -22,6 +23,7 @@ export default function Hello(props: DropletProps<Data>) {
     <section>
       <h1 data-testid="greeting">{value()?.greeting}</h1>
       <p data-testid="kinds">{value()?.kinds}</p>
+      <p data-testid="promised">{promised(value()?.later, value()?.deep.list[0])}</p>
       <button data-testid="count" onClick={() => setClicks(clicks() + 1)}>
         {clicks()}
       </button>

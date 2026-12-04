@@ -16,8 +16,8 @@ cpSync(resolve(fixtures, "app"), root, {
 });
 const hello = resolve(root, "src/droplets/hello/+droplet.svelte");
 const source = readFileSync(hello, "utf8");
-const synced = source.replaceAll("{(await data).", "{data.");
-if (synced === source) throw new Error("the hello fixture no longer reads `(await data).…`");
+const synced = source.replaceAll("(await data)", "data");
+if (synced === source) throw new Error("the hello fixture no longer reads `(await data)`");
 writeFileSync(hello, synced);
 
 rendererConformance({ renderer: svelte(), root });

@@ -14,6 +14,9 @@ export const load = ({ props }: LoadEvent) => {
     big: 41n,
     // A type of the app's own, carried by transport in src/hooks.ts.
     price: new Money(1250, "EUR"),
+    // Promises at any depth: the component gets them as promises, settled.
+    later: Promise.resolve("soon"),
+    deep: { list: [Promise.resolve("deeper")] },
   };
 };
 
