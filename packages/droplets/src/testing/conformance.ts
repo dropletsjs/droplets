@@ -53,10 +53,15 @@
  * src/hooks.ts                  export class Money { cents; currency; format() → `${(cents / 100).toFixed(2)} ${currency}` }
  *                               export const transport = { Money: { encode: (v) => v instanceof Money &&
  *                                 { cents, currency }, decode: (json) => new Money(json.cents, json.currency) } }
+ *                               export function promised(...values): each value's `value` when it is a promise
+ *                                 with `status` "fulfilled", else "not a promise", joined with spaces
  * src/droplets/hello/
  *   +droplet.<ext>              ssr and hydrate (the defaults). Renders:
  *                                 <h1 data-testid="greeting">{data.greeting}</h1>
  *                                 <p data-testid="kinds">{data.kinds}</p>
+ *                                 <p data-testid="promised">{promised(data.later, data.deep.list[0])}</p>
+ *                                   — read synchronously; a template that cannot call it renders
+ *                                   {{data.later}} {{data.deep.list.[0]}}, the values its renderer awaited
  *                                 <button data-testid="count">{clicks}</button>  — starts at 0,
  *                                   +1 per click (only with `interactive`, the default)
  *                                 <div data-testid="children">{children}</div>
@@ -65,7 +70,8 @@
  *                                 "crash" → throw; returns { who, when, tags, seen, link, big, price }:
  *                                 when = new Date("2026-01-02T03:04:05.000Z"), tags = new Map([["a", "alpha"]]),
  *                                 seen = new Set([1]), link = new URL("https://shop.example/x"), big = 41n,
- *                                 price = new Money(1250, "EUR")
+ *                                 price = new Money(1250, "EUR"), later = Promise.resolve("soon"),
+ *                                 deep = { list: [Promise.resolve("deeper")] }
  *                               handleError → { error: { message: "Sorry, ref 42" } }
  *   +droplet.ts                 load({ data }) → { ...data, greeting: `Hello ${data.who}!`, kinds }, with
  *                                 kinds = [data.tags.get("a"), data.seen.has(1), data.link.hostname,
@@ -223,6 +229,9 @@ function tick(): Promise<unknown> {
 /** What `hello`'s `+droplet.ts` makes of the transported values: what each engine renders as `kinds`. */
 const KINDS = "alpha true shop.example 42 2026-01-02T03:04:05.000Z 12.50 EUR";
 
+/** What `hello` shows of its promise fields: each one's settled value, so each arrived as a promise. */
+const PROMISED = "soon deeper";
+
 /** The children marker as the engines print it: `data-droplet-children` may get `=""`, the style may be normalized. */
 const MARKER = /<div data-droplet-children(?:="")? style="display:\s*contents;?"><\/div>/;
 
@@ -371,7 +380,7 @@ export function rendererConformance({
         expect(html.startsWith(`<${element} data-droplet="hello" data-droplet-build="${manifest.__hash}"`)).toBe(true);
         // Where to load from comes from /index.js, never from the markup.
         expect(html).not.toContain("data-droplet-location");
-        expect(html).toMatch(/data-droplet-render="[a-z0-9]+"/);
+        expect(html).toMatch(/data-droplet-render="[A-Za-z0-9_-]{16}"/);
         expect(bare({ html })).toMatch(/<h1 data-testid="greeting">Hello Ana!<\/h1>/);
         // One empty marker, where the element puts the host's container, shown where the component renders its children.
         expect(html.match(/data-droplet-children/g)).toHaveLength(1);
@@ -395,6 +404,12 @@ export function rendererConformance({
         expect(await data.json()).toMatchObject({ data: { who: "Ana" } });
       });
 
+      type OfHtml = { html: string };
+      const renderOf = ({ html }: OfHtml): string => html.match(/data-droplet-render="([^"]+)"/)?.[1] ?? "";
+      // A promise's id: `<element>:<build>:<droplet>:<render>:<n>`, as the fragment names them.
+      const promiseKey = ({ html, render }: OfHtml & { render: string }): string =>
+        `${element}:${html.match(/data-droplet-build="([^"]*)"/)?.[1] ?? ""}:hello:${render}`;
+
       it("carries Date, Map, Set, URL and BigInt to the browser in their JSON form, listed under transported", async () => {
         const html = await (await get({ path: "/droplets/hello?who=Ana" })).text();
         expect(bare({ html })).toMatch(new RegExp(`data-testid="kinds"[^>]*>${KINDS.replaceAll(".", "\\.")}<`));
@@ -406,6 +421,10 @@ export function rendererConformance({
           big: "41",
           price: { cents: 1250, currency: "EUR" },
         };
+        const promised = (key: string) => ({
+          data: { ...wire, later: { $$DROPLET_JS_PROMISE$$: `${key}:0` }, deep: { list: [{ $$DROPLET_JS_PROMISE$$: `${key}:1` }] } },
+          settled: { [`${key}:0`]: "soon", [`${key}:1`]: "deeper" },
+        });
         const transported = [
           [["data", "when"], "Date"],
           [["data", "tags"], "Map"],
@@ -413,10 +432,38 @@ export function rendererConformance({
           [["data", "link"], "URL"],
           [["data", "big"], "BigInt"],
           [["data", "price"], "Money"],
+          [["data", "later"], "Promise"],
+          [["data", "deep", "list", 0], "Promise"],
         ];
-        expect(payload({ html, payload: "data" })).toMatchObject({ data: wire, transported });
+        const inline = payload({ html, payload: "data" }) as { render?: string };
+        expect(inline.render).toBe(renderOf({ html }));
+        expect(inline).toMatchObject({ ...promised(promiseKey({ html, render: inline.render ?? "" })), transported });
         const data = await post({ path: "/droplets/hello/_data", body: { props: { who: "Ana" } } });
-        expect(await data.json()).toMatchObject({ data: wire, transported });
+        const answer = (await data.json()) as { render?: string };
+        // `_data` is a payload of its own, under a render id of its own that the answer names.
+        expect(answer.render).toMatch(/^[A-Za-z0-9_-]{16}$/);
+        expect(answer.render).not.toBe(inline.render);
+        expect(answer).toMatchObject({ ...promised(promiseKey({ html, render: answer.render ?? "" })), transported });
+      });
+
+      it("renders promise fields at any depth as promises: a marker in their place, their value under settled", async () => {
+        const html = await (await get({ path: "/droplets/hello?who=Ana" })).text();
+        expect(bare({ html }), "the component did not get data.later and data.deep.list[0] as settled promises").toMatch(
+          new RegExp(`data-testid="promised"[^>]*>${PROMISED}<`),
+        );
+        const inline = payload({ html, payload: "data" }) as {
+          data?: Record<string, unknown>;
+          transported?: unknown[];
+          settled?: unknown;
+        };
+        const key = promiseKey({ html, render: renderOf({ html }) });
+        expect(inline.data).toMatchObject({
+          later: { $$DROPLET_JS_PROMISE$$: `${key}:0` },
+          deep: { list: [{ $$DROPLET_JS_PROMISE$$: `${key}:1` }] },
+        });
+        expect(inline.settled).toEqual({ [`${key}:0`]: "soon", [`${key}:1`]: "deeper" });
+        expect(inline.transported).toContainEqual([["data", "later"], "Promise"]);
+        expect(inline.transported).toContainEqual([["data", "deep", "list", 0], "Promise"]);
       });
 
       it("carries the Money of src/hooks.ts through its transport, its JSON form listed under its name", async () => {
@@ -1268,6 +1315,22 @@ export function rendererConformance({
         }
       });
 
+      it("hands the component its promise fields as promises at hydrate, after a refresh and when mounted", async () => {
+        const promisedIn = (root: HTMLElement) => find({ root, selector: "[data-testid=promised]" })?.textContent;
+        const el = mount({ html: await withChildren({ path: "/droplets/hello?who=Ana", kid: "kid-promised" }) });
+        if (interactive) await clickUntilLive({ el });
+        else await settle();
+        expect(promisedIn(el)).toBe(PROMISED);
+        expect(find({ root: el, selector: "[data-testid=error]" })).toBeNull();
+        // Through `_data`: the server load's promises come settled, and `load` runs in the browser.
+        await el.updateForm({ form: undefined });
+        await tick();
+        await until({ check: () => expect(promisedIn(el)).toBe(PROMISED) });
+        const mounted = mount({ html: `<${element} data-droplet="hello" data-droplet-props='{"who":"Ana"}'></${element}>` });
+        await until({ check: () => expect(promisedIn(mounted)).toBe(PROMISED) });
+        expect(find({ root: mounted, selector: "[data-testid=error]" })).toBeNull();
+      });
+
       it("shows the error page for a load that fails in the browser", async () => {
         const el = mount({ html: `<${element} data-droplet="hello" data-droplet-props='{"who":"crash"}'></${element}>` });
         await until({
@@ -1309,11 +1372,15 @@ export function rendererConformance({
         const target = document.createElement("div");
         document.body.append(target);
         const host = { fill: () => {}, empty: () => {} };
-        const handle = await bundle.default(target, { who: "Ana", greeting: "Hello Ana!" }, host, { location: origin, props: {} });
+        const promises = () => ({ later: Promise.resolve("soon"), deep: { list: [Promise.resolve("deeper")] } });
+        const handle = await bundle.default(target, { who: "Ana", greeting: "Hello Ana!", ...promises() }, host, {
+          location: origin,
+          props: {},
+        });
         try {
           await until({ check: () => expect(find({ root: target, selector: "[data-testid=greeting]" })?.textContent).toBe("Hello Ana!") });
           const clicks = interactive ? await clickUntilLive({ el: target }) : 0;
-          const kept = await bundle.update(handle, { who: "Bo", greeting: "Hello Bo!" });
+          const kept = await bundle.update(handle, { who: "Bo", greeting: "Hello Bo!", ...promises() });
           // An instance that cannot take new props remounts instead: nothing to check here.
           if (!kept) return;
           await until({ check: () => expect(find({ root: target, selector: "[data-testid=greeting]" })?.textContent).toBe("Hello Bo!") });

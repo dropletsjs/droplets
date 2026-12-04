@@ -21,13 +21,23 @@ import { readRuntimeEnv } from "./env-store.ts";
 import { logger } from "../core/logger.ts";
 import type { ComponentKind, ComponentModule, HydrateMode, RendererServerModule, RenderProps, ServerRenderOutput } from "../renderer.ts";
 import type { DropletMeta, DropletPayload, RenderResult } from "./app.ts";
-import { checkLoadResult, DropletRenderError, runHandleError, settle, toWireError, UnhandledDropletError } from "./load.ts";
+import {
+  checkLoadResult,
+  createStamp,
+  DropletRenderError,
+  type PromiseStamp,
+  runHandleError,
+  settle,
+  toWireError,
+  UnhandledDropletError,
+} from "./load.ts";
 import { ACTION_NAME, actionUrlFor } from "./form.ts";
 import { parseHost } from "./host.ts";
 import { PropsError, prerenderKey, propsKey, validateProps } from "./props.ts";
 import { type EncodePayloadInput, encodePayload as encodeWithBuiltins } from "./payload-encode.server.ts";
-import type { Encoded } from "./payload-wire.ts";
-import { isRenderTimeout } from "./render-timeout.ts";
+import { type Encoded, recordKey } from "./payload-wire.ts";
+import { createRenderId } from "./render-id.ts";
+import { isRenderTimeout, whenTimedOut } from "./render-timeout.ts";
 import { requestInfo, withRequestInfo } from "./request-store.ts";
 import { matchRoute, type ApiMatch, type ApiRoute } from "./routes.ts";
 import { readTransport } from "./transport.ts";
@@ -100,11 +110,6 @@ function findEntry({ name }: FindEntryInput): DropletRegistryEntry | null {
   return registry.get(name) ?? null;
 }
 
-/** Short and unique enough per page; runtime-neutral (no `node:crypto`). */
-function createRenderId(): string {
-  return Math.random().toString(36).slice(2, 8);
-}
-
 type RenderWithInput = {
   renderer: RendererServerModule | undefined;
   module: ComponentModule;
@@ -113,6 +118,8 @@ type RenderWithInput = {
   kind: ComponentKind;
   /** The droplet's own props, for its `actionUrl()`; `props` is what the component renders with. */
   dropletProps: Record<string, unknown>;
+  /** The render's id when its loads named their promises with it; else a fresh one. */
+  renderId?: string | undefined;
 };
 
 type RenderedComponent = { html: string; head: string | undefined; renderId: string };
@@ -122,11 +129,18 @@ type RenderedComponent = { html: string; head: string | undefined; renderId: str
  * component receives outputs the `[data-droplet-children]` marker, where the
  * element puts the host's children in the browser; the renderer builds it.
  */
-async function renderWith({ renderer, module, props, droplet, kind, dropletProps }: RenderWithInput): Promise<RenderedComponent> {
+async function renderWith({
+  renderer,
+  module,
+  props,
+  droplet,
+  kind,
+  dropletProps,
+  renderId = createRenderId(),
+}: RenderWithInput): Promise<RenderedComponent> {
   if (!renderer || typeof renderer.render !== "function") {
     throw dropletsError({ message: RENDERER_MISSING, params: { kind }, droplet });
   }
-  const renderId = createRenderId();
   // The request's public location, never an untrusted header's; a token at build.
   const info = requestInfo();
   const actionUrl = actionUrlFor(info?.origin ?? "", droplet, dropletProps, info?.page);
@@ -253,16 +267,43 @@ export async function transformDroplet(name: string, event: TransformEvent): Pro
   return html;
 }
 
-/**
- * Runs the load of `+droplet.server.ts`, settled: its fields that are
- * promises resolved. The result is what gets inlined for the client.
- */
-type RunServerLoadInput = { name: string; event: LoadEvent };
+type TimeoutLeverInput = { signal: AbortSignal };
 
-async function runServerLoad({ name, event }: RunServerLoadInput): Promise<unknown> {
+/** Rejects with the deadline's reason once `render.timeout` passed: what a load's promises race. */
+function timeoutLever({ signal }: TimeoutLeverInput): Promise<never> {
+  const lever = whenTimedOut({ signal }).then((): never => {
+    throw signal.reason;
+  });
+  // Nothing may race it (a load without promises): no unhandled rejection then.
+  lever.catch(() => undefined);
+  return lever;
+}
+
+/**
+ * Runs the load of `+droplet.server.ts`, settled: its promises, at any
+ * depth, settled and kept as promises. The result is what gets inlined for
+ * the client.
+ */
+type RunServerLoadInput = { name: string; event: LoadEvent; stamp: PromiseStamp | undefined };
+
+async function runServerLoad({ name, event, stamp }: RunServerLoadInput): Promise<unknown> {
   const mod = await findEntry({ name })?.serverLoad?.();
   if (typeof mod?.load !== "function") return undefined;
-  return settle(checkLoadResult(name, "+droplet.server.ts", await mod.load(event)));
+  return settle({
+    value: checkLoadResult(name, "+droplet.server.ts", await mod.load(event)),
+    lever: timeoutLever({ signal: event.request.signal }),
+    stamp,
+  });
+}
+
+/** The element and build a render's promise ids name, as `app.ts` serves them. */
+export type PromiseIds = { element: string; build: string };
+
+type StampOfInput = { ids: PromiseIds | undefined; droplet: string; render: string };
+
+/** The naming of a render's promises: `<element>:<build>:<droplet>:<render>:<n>`. */
+function stampOf({ ids, droplet, render }: StampOfInput): PromiseStamp | undefined {
+  return ids ? createStamp({ prefix: recordKey({ element: ids.element, build: ids.build, droplet, render }) }) : undefined;
 }
 
 type ServerFailureInput = { name: string; error: unknown };
@@ -299,9 +340,10 @@ async function serverFailure({ name, error }: ServerFailureInput): Promise<Serve
  * or `{ failed, error }` once `handleError` in `+droplet.server.ts` ran.
  * `error()` and `redirect()` are thrown on, to be answered as they are.
  */
-export async function loadDropletData(name: string, event: LoadEvent): Promise<DropletPayload> {
+export async function loadDropletData(name: string, event: LoadEvent, options: { ids?: PromiseIds } = {}): Promise<DropletPayload> {
   try {
-    const data = await runServerLoad({ name, event });
+    // A payload of its own: its promises are a render of their own.
+    const data = await runServerLoad({ name, event, stamp: stampOf({ ids: options.ids, droplet: name, render: createRenderId() }) });
     const wire = encodePayload({ value: data, what: "server data", droplet: name });
     return { data, wire, ...((await hasUniversalLoad({ name })) ? {} : { hasLoad: false }) };
   } catch (error) {
@@ -337,13 +379,13 @@ async function hasUniversalLoad({ name }: HasUniversalLoadInput): Promise<boolea
  * Runs the load of `+droplet.ts`, which shapes server data into the
  * component's `data`, settled.
  */
-type RunUniversalLoadInput = { name: string; event: LoadEvent; serverData: unknown };
+type RunUniversalLoadInput = { name: string; event: LoadEvent; serverData: unknown; stamp: PromiseStamp | undefined };
 
-async function runUniversalLoad({ name, event, serverData }: RunUniversalLoadInput): Promise<unknown> {
+async function runUniversalLoad({ name, event, serverData, stamp }: RunUniversalLoadInput): Promise<unknown> {
   const mod = await findEntry({ name })?.load?.();
   if (typeof mod?.load !== "function") return serverData;
   const result = await mod.load({ host: event.host, props: event.props, data: serverData });
-  return settle(checkLoadResult(name, "+droplet.ts", result));
+  return settle({ value: checkLoadResult(name, "+droplet.ts", result), lever: timeoutLever({ signal: event.request.signal }), stamp });
 }
 
 /** An action name as `?/name` gives it: a plain identifier, never a key of `Object.prototype`. */
@@ -386,7 +428,7 @@ export async function findAction(name: string, action: string): Promise<Action |
  * component's `form`; `encodeData` when `load`'s result goes into the HTML,
  * so it is checked against the payload contract then and only then.
  */
-export type RenderOptions = { form?: unknown; encodeData?: boolean };
+export type RenderOptions = { form?: unknown; encodeData?: boolean; ids?: PromiseIds };
 
 /**
  * The full server-side chain: server load, then `+droplet.ts`, then the
@@ -401,12 +443,15 @@ export async function renderDroplet(name: string, event: LoadEvent, options: Ren
   const module = await entry.component();
 
   let serverData: unknown;
+  // Before the loads: their promises are named with it.
+  const renderId = createRenderId();
+  const stamp = stampOf({ ids: options.ids, droplet: name, render: renderId });
   try {
-    serverData = await runServerLoad({ name, event });
+    serverData = await runServerLoad({ name, event, stamp });
     // Checked on every render, sent or not: a value that renders here never fails only later, through `_data`.
     const serverWire = encodePayload({ value: serverData, what: "server data", droplet: name });
     const hasLoad = await hasUniversalLoad({ name });
-    const data = await runUniversalLoad({ name, event, serverData });
+    const data = await runUniversalLoad({ name, event, serverData, stamp });
     // Without a load the component gets the server data: its wire form is the one just checked.
     const dataWire = !hasLoad
       ? serverWire
@@ -414,13 +459,14 @@ export async function renderDroplet(name: string, event: LoadEvent, options: Ren
         ? encodePayload({ value: data, what: "load result", droplet: name })
         : undefined;
     const props = options.form === undefined ? { data } : { data, form: options.form };
-    const { html, head, renderId } = await renderWith({
+    const { html, head } = await renderWith({
       renderer: entry.renderer,
       module,
       props,
       droplet: name,
       kind: "droplet",
       dropletProps: event.props,
+      renderId,
     });
     if (import.meta.env.DEV) logger.debug("rendered droplet", { droplet: name, bodyLength: html.length });
     return {

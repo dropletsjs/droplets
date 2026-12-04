@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createBuilder, createServer, type InlineConfig, type Plugin } from "vite";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { validateRenderers, type ReadFlagsInput } from "@dropletsjs/droplets";
 import { droplets, type DropletsPluginApi } from "@dropletsjs/droplets/vite";
 import { readFlags, readTemplateFlags } from "../src/flags.ts";
@@ -186,6 +186,29 @@ describe("flags of a Handlebars droplet", () => {
     } finally {
       await server.close();
     }
+  });
+
+  it("warn once in vite build for a prerendered droplet whose data holds a promise", async () => {
+    const root = await project({
+      files: {
+        "src/droplets/card/+droplet.hbs": "{{!-- export hydrate = false; export prerender = true --}}\n<p>{{data.title}}</p>\n",
+        "src/droplets/card/+droplet.server.ts":
+          'export const entries = () => [{ props: { page: 1 } }, { props: { page: 2 } }];\nexport const load = () => ({ title: Promise.resolve("Hi") });\n',
+        "fake-entry.js": fakeEntry,
+      },
+    });
+    const warnings: string[] = [];
+    const spy = vi.spyOn(console, "warn").mockImplementation((...args: unknown[]) => {
+      warnings.push(args.map(String).join(" "));
+    });
+    try {
+      const builder = await createBuilder(buildConfig({ root }));
+      await builder.buildApp();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(warnings.filter((line) => line.includes("a template cannot wait"))).toHaveLength(1);
+    expect(warnings.find((line) => line.includes("a template cannot wait"))).toContain("card");
   });
 
   it.each(["+droplet.ts", "+droplet.server.ts"])("are ignored in %s, in a build and in vite dev", async (file) => {

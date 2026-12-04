@@ -148,7 +148,7 @@
  *
  * ## Hydration ids
  *
- * Core generates a short random `renderId` for every server render and hands
+ * Core generates a random `renderId` (16 base64url characters) for every server render and hands
  * it to {@link RendererServerModule.render}; the fragment carries it as a
  * `data-droplet-render` attribute on the element, and the browser receives it in
  * {@link ClientRenderContext.renderId} when hydrating (a fresh one when

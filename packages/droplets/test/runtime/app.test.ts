@@ -2950,13 +2950,20 @@ describe("createDropletsApp: render.timeout", () => {
   });
 
   it("waits for no promise at 0: a settled result passes, one that waits on a timer does not", async () => {
-    const { settle } = await import("../../src/runtime/load.ts");
+    const { createStamp, settle } = await import("../../src/runtime/load.ts");
     const instant = fakeApp({ render: { timeout: 0 } });
     expect((await instant.app.request("/droplets/hello")).status).toBe(200);
 
     const settled = fakeApp({
       render: { timeout: 0 },
-      renderDroplet: async () => ({ html: "<p>ok</p>", hasLoad: false as const, serverData: await settle({ a: Promise.resolve(1) }) }),
+      renderDroplet: async () => ({
+        html: "<p>ok</p>",
+        hasLoad: false as const,
+        serverData: await settle({
+          value: { a: Promise.resolve(1) },
+          stamp: createStamp({ prefix: "djs-droplet:abc123:hello:q2Vb0kRZ8mT1xYc3" }),
+        }),
+      }),
     });
     expect((await settled.app.request("/droplets/hello")).status).toBe(200);
 
@@ -3556,13 +3563,13 @@ describe("createDropletsApp: the data and the server payload", () => {
   it("puts load's result in the data payload after a live render, and asks the render for it", async () => {
     const { app, renderDroplet } = withLoad();
     expect(await payloads(await app.request("/droplets/hello?who=Ana"))).toEqual({ data: DATA });
-    expect(renderDroplet.mock.calls[0]?.[2]).toEqual({ encodeData: true });
+    expect(renderDroplet.mock.calls[0]?.[2]).toEqual({ ids: { element: "djs-droplet", build: "abc123" }, encodeData: true });
   });
 
   it("puts the server data in the server payload with render.rerunLoad, and never asks for load's result", async () => {
     const { app, renderDroplet } = withLoad({ render: { timeout: 5000, rerunLoad: true } });
     expect(await payloads(await app.request("/droplets/hello?who=Ana"))).toEqual({ server: SERVER });
-    expect(renderDroplet.mock.calls[0]?.[2]).toEqual({});
+    expect(renderDroplet.mock.calls[0]?.[2]).toEqual({ ids: { element: "djs-droplet", build: "abc123" } });
   });
 
   it("puts the server data in the server payload where the server ran no load: ssr = false and ?noSSR", async () => {

@@ -185,7 +185,18 @@ export const REACT_CAUGHT_ERROR = {
   fix: "read the error and fix the component below that boundary",
 } satisfies AnyMessage;
 
+export const HANDLEBARS_DATA_PROMISE = {
+  code: "handlebars-data-promise",
+  level: "warning",
+  what: "the droplet's data holds a promise, and a template cannot wait: it renders once every promise settled, with their values",
+  fix: "nothing breaks; to show something while data arrives, await it in the load or pick a renderer whose components wait (Svelte, React, Vue…)",
+} satisfies AnyMessage;
+
 export const RENDERERS_PAGES: ErrorPages = {
+  "handlebars-data-promise": {
+    when: "Under vite dev and in vite build's prerender, once per Handlebars droplet whose server data or load result holds a promise; a production server says nothing.",
+    see: "/renderers/handlebars/",
+  },
   "component-not-renderable": {
     when: "On the server or in the browser, when a renderer gets a droplet's component (or error page) whose default export is not a component of its framework.",
     see: "/renderers/",

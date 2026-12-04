@@ -33,6 +33,12 @@ const SLOW_LOAD = `export const load = ({ props, request }) =>
   });
 `;
 
+// A promise field that ignores the signal: only the deadline's lever stops the wait for it.
+const SLOW_FIELD = `export const load = ({ props }) => ({
+  ms: new Promise((resolve) => setTimeout(() => resolve(Number(props.ms ?? 0)), Number(props.ms ?? 0))),
+});
+`;
+
 type ProjectInput = { root: string };
 
 async function writeProject({ root }: ProjectInput): Promise<void> {
@@ -44,6 +50,21 @@ async function writeProject({ root }: ProjectInput): Promise<void> {
   await writeFile(join(slow, "+droplet.fake.js"), "export default ({ data }) => `<p>waited ${data.ms}</p>`;\n");
   await writeFile(join(slow, "+error.fake.js"), 'export default ({ error }) => `<p class="oops">${error.status} ${error.message}</p>`;\n');
   await writeFile(join(slow, "+droplet.server.ts"), SLOW_LOAD);
+  const field = join(root, "src/droplets/slow-field");
+  await mkdir(field, { recursive: true });
+  await writeFile(join(field, "+droplet.fake.js"), "export default ({ data }) => `<p>waited ${data.ms.value}</p>`;\n");
+  await writeFile(join(field, "+error.fake.js"), 'export default ({ error }) => `<p class="oops">${error.status} ${error.message}</p>`;\n');
+  await writeFile(join(field, "+droplet.server.ts"), SLOW_FIELD);
+  const fieldPrerendered = join(root, "src/droplets/field-prerender");
+  await mkdir(fieldPrerendered, { recursive: true });
+  await writeFile(
+    join(fieldPrerendered, "+droplet.fake.js"),
+    "export const prerender = true;\n\nexport default ({ data }) => `<p>prerendered ${data.ms.value}</p>`;\n",
+  );
+  await writeFile(
+    join(fieldPrerendered, "+droplet.server.ts"),
+    "export const load = () => ({ ms: new Promise((resolve) => setTimeout(() => resolve(1500), 1500)) });\n",
+  );
   await writeFile(
     join(prerendered, "+droplet.fake.js"),
     "export const prerender = true;\n\nexport default ({ data }) => `<p>prerendered ${data.ms}</p>`;\n",
@@ -89,6 +110,7 @@ describe("render.timeout under vite dev", () => {
     origin = server.resolvedUrls?.local[0]?.replace(/\/$/, "") ?? "";
     // The first render imports the droplet's modules, inside the deadline.
     await fetch(`${origin}/droplets/slow?ms=0`);
+    await fetch(`${origin}/droplets/slow-field?ms=0`);
   }, 60_000);
 
   afterAll(async () => {
@@ -103,6 +125,16 @@ describe("render.timeout under vite dev", () => {
     expect(html).toContain('<p class="oops">504 Gateway Timeout</p>');
 
     const fast = await fetch(`${origin}/droplets/slow?ms=0`);
+    expect(fast.status).toBe(200);
+    expect(await fast.text()).toContain("<p>waited 0</p>");
+  });
+
+  it("answers 504 for a promise field still open at the timeout, and renders it settled within it", async () => {
+    const late = await fetch(`${origin}/droplets/slow-field?ms=3000`);
+    expect(late.status).toBe(504);
+    expect(await late.text()).toContain('<p class="oops">504 Gateway Timeout</p>');
+
+    const fast = await fetch(`${origin}/droplets/slow-field?ms=0`);
     expect(fast.status).toBe(200);
     expect(await fast.text()).toContain("<p>waited 0</p>");
   });
@@ -126,6 +158,24 @@ describe("render.timeout in a build", () => {
     expect(render.html).toContain("<p>prerendered 1500</p>");
   });
 
+  it("prerenders a promise field past the timeout, stored in its wire form", async () => {
+    const dir = join(root, "dist/server/_prerendered");
+    const index = JSON.parse(await readFile(join(dir, "field-prerender/index.json"), "utf8")) as Record<string, string>;
+    const render = JSON.parse(await readFile(join(dir, index["{}"] ?? ""), "utf8")) as {
+      html: string;
+      data: unknown;
+      transported: unknown;
+      settled: unknown;
+      renderId: string;
+    };
+    expect(render.html).toContain("<p>prerendered 1500</p>");
+    // Named for the stored render: its id is the one the fragment carries.
+    const id = (render.data as { ms: { $$DROPLET_JS_PROMISE$$: string } }).ms.$$DROPLET_JS_PROMISE$$;
+    expect(id).toMatch(new RegExp(`^[a-z][a-z0-9-]*:[^:]+:field-prerender:${render.renderId}:0$`));
+    expect(render.transported).toEqual([[["ms"], "Promise"]]);
+    expect(render.settled).toEqual([{ id, value: 1500, transported: [] }]);
+  });
+
   it("answers 504 from the built server with the config's timeout, and waits with Infinity", async () => {
     const { createServerApp, resolveConfig } = await import("../../src/index.ts");
     const entry = (await import(pathToFileURL(join(root, "dist/server.js")).href)) as { default: { userConfig: object } };
@@ -147,6 +197,8 @@ describe("render.timeout in a build", () => {
     const late = await app.request("http://drops.test/droplets/slow?ms=3000");
     expect(late.status).toBe(504);
     expect(await late.text()).toContain('<p class="oops">504 Gateway Timeout</p>');
+    const lateField = await app.request("http://drops.test/droplets/slow-field?ms=3000");
+    expect(lateField.status).toBe(504);
 
     const patient = createServerApp({
       ssr,

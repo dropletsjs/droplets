@@ -27,6 +27,7 @@ import { checkImportMap, type ImportMapWarning } from "./importmap-check.ts";
 import { loadIndexHtml } from "./index-html.ts";
 import { externalsList, type PluginState } from "./state.ts";
 import { syncTypes } from "./sync-types.ts";
+import { createPromiseWarning } from "./template-promises.ts";
 import { clientEntryId, RESOLVED_VIRTUAL_DROPLETS } from "./virtual.ts";
 import { replacers } from "../runtime/host-tokens.ts";
 import { encodePayload, isPayloadContractError } from "../runtime/payload-encode.server.ts";
@@ -343,10 +344,18 @@ export type DevAppOptions = { server: ViteDevServer; state: PluginState; runtime
 export function createDevApp({ server, state, runtime }: DevAppOptions): DropletsApp {
   const { config } = state;
 
+  const warnPromises = createPromiseWarning();
+  const rendererOf = (name: string) => state.entries.find((entry) => entry.id === name)?.renderer;
+
   const renderDroplet: RenderDroplet = async (name, event, options) => {
     const mod = await runtime.loadSsrModule();
     const render = mod.renderDroplet ?? mod.default;
-    return render ? render(name, event, options) : null;
+    const result = render ? await render(name, event, options) : null;
+    if (result && !result.failed) {
+      const tables = [result.serverWire?.transported, result.dataWire?.transported];
+      warnPromises({ droplet: name, renderer: rendererOf(name), tables });
+    }
+    return result;
   };
 
   const getDropletMeta: GetDropletMeta = async (name) => {
@@ -354,9 +363,11 @@ export function createDevApp({ server, state, runtime }: DevAppOptions): Droplet
     return (await mod.getDropletMeta?.(name)) ?? { exists: true, ssr: true };
   };
 
-  const loadDropletData: LoadDropletData = async (name, event) => {
+  const loadDropletData: LoadDropletData = async (name, event, options) => {
     const mod = await runtime.loadSsrModule();
-    return mod.loadDropletData ? mod.loadDropletData(name, event) : { data: undefined };
+    const payload = mod.loadDropletData ? await mod.loadDropletData(name, event, options) : { data: undefined };
+    if (!payload.failed) warnPromises({ droplet: name, renderer: rendererOf(name), tables: [payload.wire?.transported] });
+    return payload;
   };
 
   const clientEnvironment = () => {
@@ -457,7 +468,8 @@ export function createDevApp({ server, state, runtime }: DevAppOptions): Droplet
       // As the build stores it: `load`'s result in its wire form too, when it goes into the HTML.
       const meta = await mod.getDropletMeta?.(name);
       const encodeData = meta?.hydrate !== false && !config.render.rerunLoad;
-      const result = await (mod.renderDroplet ?? mod.default)?.(name, event, encodeData ? { encodeData } : {});
+      const ids = { element: config.element, build: state.buildHash };
+      const result = await (mod.renderDroplet ?? mod.default)?.(name, event, { ids, ...(encodeData ? { encodeData } : {}) });
       if (!result) return null;
       if (!result.failed) {
         const wire = result.serverWire ?? encodePayload({ value: result.serverData, what: "server data", droplet: name });
@@ -466,7 +478,8 @@ export function createDevApp({ server, state, runtime }: DevAppOptions): Droplet
           html: result.html ?? result.body ?? "",
           data: wire.value,
           transported: wire.transported,
-          ...(loaded ? { loadResult: { data: loaded.value, transported: loaded.transported } } : {}),
+          ...(wire.settled ? { settled: wire.settled } : {}),
+          ...(loaded ? { loadResult: { data: loaded.value, transported: loaded.transported, settled: loaded.settled } } : {}),
           ...(result.hasLoad === false ? { hasLoad: false as const } : {}),
         };
       }

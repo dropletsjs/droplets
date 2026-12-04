@@ -200,6 +200,17 @@ describe("every renderer under vite dev", () => {
     expect(output).not.toContain("$RefreshSig$");
   });
 
+  it("renders a Handlebars droplet's promise fields as their values and warns once, for a droplet that does not hydrate", async () => {
+    for (let round = 0; round < 2; round += 1) {
+      const response = await get("/droplets/hbs-promise");
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain("Handlebars waits for the host");
+    }
+    const warning = "the droplet's data holds a promise, and a template cannot wait";
+    await expect.poll(() => output).toContain(warning);
+    expect(output.split(warning).length).toBe(2);
+  });
+
   it("answers a prerender file's URL 404, past Vite's own middleware, and warns once per path", async () => {
     for (const path of [
       "/assets/prerendered/contract/home",

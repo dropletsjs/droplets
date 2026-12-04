@@ -20,7 +20,7 @@ import { createLoadHeaders, storedHeaders } from "./load-headers.ts";
 import { publicEnvScript, serverKey } from "./server-records.ts";
 import { plainJson } from "./plain-json.ts";
 import { type EncodePayloadInput, encodePayload as encodeBuiltins, isPayloadContractError, wireEnvelope } from "./payload-encode.server.ts";
-import type { Encoded, TransportedEntry } from "./payload-wire.ts";
+import type { Encoded, SettledValue, TransportedEntry } from "./payload-wire.ts";
 import { createDeadline, isRenderTimeout, whenTimedOut, withSignal } from "./render-timeout.ts";
 import { isJsonType, mediaType, originCheck, sizeLimits, trustedOriginsWith, wantsJson } from "./security.ts";
 import { allowedMethods, API_METHODS, type ApiMatch, type ApiMethod } from "./routes.ts";
@@ -100,9 +100,13 @@ type MaybePromise<T> = T | Promise<T>;
 export type RenderDroplet = (
   name: string,
   event: LoadEvent,
-  options?: { form?: unknown; encodeData?: boolean },
+  options?: { form?: unknown; encodeData?: boolean; ids?: { element: string; build: string } },
 ) => MaybePromise<RenderResult | null>;
-export type LoadDropletData = (name: string, event: LoadEvent) => MaybePromise<DropletPayload>;
+export type LoadDropletData = (
+  name: string,
+  event: LoadEvent,
+  options?: { ids?: { element: string; build: string } },
+) => MaybePromise<DropletPayload>;
 export type LoadClientModule = (name: string) => MaybePromise<string | null>;
 export type GetDropletMeta = (name: string) => MaybePromise<DropletMeta>;
 export type GetHandle = () => MaybePromise<Handle | undefined>;
@@ -125,8 +129,10 @@ export type PrerenderedDroplet = {
   data?: unknown;
   /** Where the transported values of `data` are, relative to it. */
   transported?: TransportedEntry[];
+  /** The values of the promises of `data`, by id. */
+  settled?: SettledValue[];
   /** `load`'s result in its wire form, when the build put it in the HTML; `data` is its own table's root. */
-  loadResult?: { data?: unknown; transported?: TransportedEntry[] };
+  loadResult?: { data?: unknown; transported?: TransportedEntry[]; settled?: SettledValue[] };
   /** `+droplet.ts` exports no `load`: the component gets `data` as it is. */
   hasLoad?: false;
   /** The id of the build-time render, for hydration. */
@@ -989,6 +995,8 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
   const renderTimeout = options.building ? Number.POSITIVE_INFINITY : (options.render?.timeout ?? DEFAULTS.render.timeout);
   const encode = options.encodePayload ?? encodeBuiltins;
   const rerunLoad = options.render?.rerunLoad ?? DEFAULTS.render.rerunLoad;
+  // What a render's promise ids name, as the fragment is written.
+  const promiseIds = { element, build: options.buildHash ?? "" };
 
   type WireOfInput = { ctx: DropletContext; payload: { data: unknown; wire?: Encoded | undefined } };
 
@@ -1474,11 +1482,11 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
     if (found.failed) return { ...found, html, error: tokens.replaceHostTokensInData({ data: found.error, values, tokens: stored }) };
     // The trees and their tables together: a key the tokens are in is in both.
     const wire = tokens.replaceHostTokensInData({
-      data: { data: found.data, transported: found.transported, loadResult: found.loadResult },
+      data: { data: found.data, transported: found.transported, settled: found.settled, loadResult: found.loadResult },
       values,
       tokens: stored,
     });
-    return { ...found, html, data: wire.data, transported: wire.transported, loadResult: wire.loadResult };
+    return { ...found, html, data: wire.data, transported: wire.transported, settled: wire.settled, loadResult: wire.loadResult };
   }
 
   /**
@@ -1502,7 +1510,7 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
 
   /** The server load alone, or a payload without load: `{ data: undefined }`. */
   async function loadPayload({ ctx, event }: LoadPayloadInput): Promise<DropletPayload> {
-    return options.loadDropletData ? await options.loadDropletData(ctx.droplet, event) : { data: undefined };
+    return options.loadDropletData ? await options.loadDropletData(ctx.droplet, event, { ids: promiseIds }) : { data: undefined };
   }
 
   type WithinDeadlineInput<T> = { ctx: DropletContext; work: (event: LoadEvent) => MaybePromise<T> };
@@ -1546,7 +1554,7 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
   /** A build-time render's payload: its server data stored in its wire form. */
   function storedPayload({ found }: StoredPayloadInput): DropletPayload {
     if (found.failed) return { failed: true, error: found.error };
-    const wire = { value: found.data, transported: found.transported ?? [] };
+    const wire = { value: found.data, transported: found.transported ?? [], settled: found.settled };
     return { data: found.data, wire, ...(found.hasLoad === false ? { hasLoad: false as const } : {}) };
   }
 
@@ -1554,7 +1562,9 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
 
   /** A build-time render's `load` result in its wire form, when the build kept it. */
   function storedData({ found }: StoredDataInput): Encoded | undefined {
-    return found.loadResult ? { value: found.loadResult.data, transported: found.loadResult.transported ?? [] } : undefined;
+    return found.loadResult
+      ? { value: found.loadResult.data, transported: found.loadResult.transported ?? [], settled: found.loadResult.settled }
+      : undefined;
   }
 
   /** What the error page and `_data` get past `render.timeout`: `error(504)`'s status and message. */
@@ -1680,7 +1690,10 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
         const probe = c.get("hostProbe");
         let result: RenderResult | null;
         try {
-          result = await options.renderDroplet(ctx.droplet, ctx.event, writesData({ ctx }) ? { encodeData: true } : {});
+          result = await options.renderDroplet(ctx.droplet, ctx.event, {
+            ids: promiseIds,
+            ...(writesData({ ctx }) ? { encodeData: true } : {}),
+          });
         } catch (error) {
           const violation = probe?.violation ?? c.get("prerenderViolation");
           if (isHostUrlPropsErrorInPrerender(error) || isCookiesInPrerenderError(error) || violation) {
@@ -1714,8 +1727,15 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
           renderId: result.renderId,
           data: wire.value,
           ...(wire.transported.length > 0 ? { transported: wire.transported } : {}),
+          ...(wire.settled ? { settled: wire.settled } : {}),
           ...(loaded
-            ? { loadResult: { data: loaded.value, ...(loaded.transported.length > 0 ? { transported: loaded.transported } : {}) } }
+            ? {
+                loadResult: {
+                  data: loaded.value,
+                  ...(loaded.transported.length > 0 ? { transported: loaded.transported } : {}),
+                  ...(loaded.settled ? { settled: loaded.settled } : {}),
+                },
+              }
             : {}),
           ...(result.hasLoad === false ? { hasLoad: false } : {}),
           ...nonce,
@@ -1754,6 +1774,7 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
             ctx,
             work: (event) =>
               options.renderDroplet(ctx.droplet, event, {
+                ids: promiseIds,
                 ...(form === undefined ? {} : { form }),
                 ...(encodeData ? { encodeData } : {}),
               }),

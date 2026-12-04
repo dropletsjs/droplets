@@ -120,7 +120,7 @@ describe("vite build", () => {
     expect(render.html).toContain(`<a href="__$DROPLET_HOST_${render.nonce}$__/home">`);
     const fixed = JSON.parse(await readFile(resolve(outDir, `server/_prerendered/${index['{"page":5} https://fixed.test/docs']}`), "utf8"));
     expect(fixed.data).toEqual({ page: 5, building: true, hooked: true, home: "https://fixed.test/home" });
-    expect(render.renderId).toMatch(/^[a-z0-9]+$/);
+    expect(render.renderId).toMatch(/^[A-Za-z0-9_-]{16}$/);
     // Only droplets with prerender = true.
     expect(existsSync(resolve(outDir, "server/_prerendered/hello"))).toBe(false);
     // Server-only: nothing of it in the public client build, nor its directory's name.
@@ -495,7 +495,7 @@ describe("vite dev", () => {
     expect(html).toMatch(/<p class="oops" data-testid="error">\[hello\] Sorry, ref 42<\/p>/);
     // What the renderer returned as `head` sits before the markup, in the element.
     expect(html).toMatch(/data-droplet-entry><style>\.oops \{ color: crimson; \}<\/style><p class="oops"/);
-    expect(html).toMatch(/data-droplet-render="[a-z0-9]+"/);
+    expect(html).toMatch(/data-droplet-render="[A-Za-z0-9_-]{16}"/);
     expect(html).not.toContain("hunter2");
     // Inline: what left the server, before the handleError of +droplet.ts.
     const data = html.match(/data-droplet-payload="data">([^<]+)</)?.[1];
@@ -545,20 +545,29 @@ describe("vite dev", () => {
   });
 
   it("renders nothing for a failing droplet without an error page", async () => {
-    // The load's promise field is settled before the render and the inline data.
+    // The load's promise field is settled before the render, and travels as a Promise named for its render.
+    const wire = (prefix: string, render: string) => {
+      const id = `${prefix}:${render}:0`;
+      return { data: { ok: { $$DROPLET_JS_PROMISE$$: id } }, transported: [[["data", "ok"], "Promise"]], settled: { [id]: true }, render };
+    };
     const bare = await (await fetch(`${origin}/droplets/bare`)).text();
     expect(bare).toContain("bare ok");
+    const build = bare.match(/data-droplet-build="([^"]+)"/)?.[1] ?? expect.unreachable("the build attribute");
+    const render = bare.match(/data-droplet-render="([^"]+)"/)?.[1] ?? expect.unreachable("the render attribute");
+    const prefix = `test-droplet:${build}:bare`;
     const inline = bare.match(/data-droplet-payload="data">([^<]+)</)?.[1];
-    expect(inline && JSON.parse(Buffer.from(inline, "base64").toString())).toEqual({ data: { ok: true } });
-    expect(
-      await (
-        await fetch(`${origin}/droplets/bare/_data`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: "{}",
-        })
-      ).json(),
-    ).toEqual({ data: { ok: true } });
+    expect(inline && JSON.parse(Buffer.from(inline, "base64").toString())).toEqual(wire(prefix, render));
+    const answer = (await (
+      await fetch(`${origin}/droplets/bare/_data`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      })
+    ).json()) as { render: string };
+    // `_data` is a payload of its own: a render id of its own, named in the answer.
+    expect(answer.render).toMatch(/^[A-Za-z0-9_-]{16}$/);
+    expect(answer.render).not.toBe(render);
+    expect(answer).toEqual(wire(prefix, answer.render));
     // A field that rejects fails the load, as a throw does.
     for (const query of ["crash", "late"]) {
       const res = await fetch(`${origin}/droplets/bare?${query}`);
