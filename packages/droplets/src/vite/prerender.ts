@@ -22,7 +22,7 @@ import type { DropletsManifest } from "../server/manifest.ts";
 import { PRERENDER_DIR, PRERENDERED_FILES_DIR, prerenderIndexPath, type PrerenderIndex } from "../server/prerendered.ts";
 import type { PrerenderWorkerData } from "./prerender-worker.ts";
 import type { PluginState } from "./state.ts";
-import type { TransportedEntry } from "../runtime/payload-wire.ts";
+import type { SettledValue, TransportedEntry } from "../runtime/payload-wire.ts";
 
 /** What the fragment answers while building. */
 type BuildRender = {
@@ -32,8 +32,9 @@ type BuildRender = {
   /** The server data in its wire form, and where its transported values are. */
   data?: unknown;
   transported?: TransportedEntry[];
+  settled?: SettledValue[];
   /** `load`'s result in its wire form, when it goes into the HTML. */
-  loadResult?: { data?: unknown; transported?: TransportedEntry[] };
+  loadResult?: { data?: unknown; transported?: TransportedEntry[]; settled?: SettledValue[] };
   /** `+droplet.ts` exports no `load`. */
   hasLoad?: false;
   failed?: true;
@@ -254,6 +255,7 @@ export async function prerender({ state, ssrEntry }: PrerenderInput): Promise<Pr
               ...headers,
               data: render.data,
               ...(render.transported ? { transported: render.transported } : {}),
+              ...(render.settled ? { settled: render.settled } : {}),
               ...(render.loadResult ? { loadResult: render.loadResult } : {}),
               ...(render.hasLoad === false ? { hasLoad: false } : {}),
             };

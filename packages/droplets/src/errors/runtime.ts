@@ -381,6 +381,13 @@ export const FORM_PAGE_WITHOUT_ORIGIN = {
   fix: BUG,
 } satisfies AnyMessage;
 
+export const PAYLOAD_PROMISES_MIXED = {
+  code: "payload-promises-mixed",
+  level: "error",
+  what: ({ key }: { key: string }) => `one payload would carry promises of two parts or of two renders (${key})`,
+  fix: BUG,
+} satisfies AnyMessage;
+
 export const SSR_BUNDLE_WITHOUT_RENDER = {
   code: "ssr-bundle-without-render",
   level: "error",
@@ -646,6 +653,9 @@ export const RUNTIME_PAGES: ErrorPages = {
   "cookie-path-missing": { when: "On the server, when cookies.set, delete or serialize is called without a path." },
   "cookie-path-not-absolute": { when: 'On the server, when cookies.set, delete or serialize gets a path that does not start with "/".' },
   "droplet-middleware-missing": { when: "On the server, when a route that needs the droplet middleware runs without it. It never should." },
+  "payload-promises-mixed": {
+    when: "On the server, when one payload would carry promises of two parts or of two renders (only one render's load data is settled). It never should.",
+  },
   "form-page-without-origin": {
     when: "On the server, when a form posted without JavaScript goes back to a page without an origin. It never should.",
   },

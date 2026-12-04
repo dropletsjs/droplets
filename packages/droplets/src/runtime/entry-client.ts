@@ -29,6 +29,7 @@ import {
   PROPS_ATTRIBUTE_NOT_OBJECT,
   PROPS_ATTRIBUTE_UNREADABLE,
   PROPS_REFUSED_IN_BROWSER,
+  REGISTRY_NAME_TAKEN,
   UNMOUNT_FAILED,
 } from "../errors/browser.ts";
 
@@ -172,17 +173,17 @@ class NothingToRender extends Error {
 class StaleBuildError extends NothingToRender {}
 
 /** By name: the entries of `transport` in `src/hooks.ts`, then the built-ins, which win a shared name. */
-const decoders: ReadonlyMap<string, PayloadDecoder> = new Map([
+const baseDecoders: ReadonlyMap<string, PayloadDecoder> = new Map([
   ...readTransport(transport).entries.map(({ name, decode }) => [name, decode] as const),
   ...BUILTIN_DECODERS,
 ]);
 
-type DecodedInput = { envelope: Record<string, unknown> };
+type DecodeOfInput = { envelope: Record<string, unknown>; render?: string | undefined };
 
 /** An envelope with its transported values decoded, or why it cannot be. */
-function decoded({ envelope }: DecodedInput): { envelope: Record<string, unknown> } | { reason: string } {
+function decoded(decode: () => Record<string, unknown>): { envelope: Record<string, unknown> } | { reason: string } {
   try {
-    return { envelope: decodePayload({ envelope, decoders }) };
+    return { envelope: decode() };
   } catch (error) {
     return { reason: error instanceof Error ? error.message : String(error) };
   }
@@ -194,7 +195,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 import { decodeBase64Json } from "./base64.ts";
 import { settle } from "./load.ts";
-import { BUILTIN_DECODERS, decodePayload, type PayloadDecoder } from "./payload-decode.ts";
+import { BUILTIN_DECODERS, decodePayload, type PayloadDecoder, payloadRecordKey } from "./payload-decode.ts";
+import { holdRecord, installRegistry, releaseRecord } from "./promise-registry.ts";
+import { createRenderId } from "./render-id.ts";
 import { readTransport } from "./transport.ts";
 import { plainJson } from "./plain-json.ts";
 import { propsKey } from "./props.ts";
@@ -410,6 +413,8 @@ export class DjsDropletElement extends HTMLElement {
    * reuses the answer, or waits for it, instead of asking again.
    */
   _dataRequest: { key: string; promise: Promise<Payload> } | null = null;
+  /** The key of the registry record this element's latest read decoded into. */
+  #record: string | undefined;
   /** The host's `[data-droplet-slot]` container, once connect found it. */
   #container: HTMLElement | null = null;
   /** The markers the component filled with the container. */
@@ -535,7 +540,8 @@ export class DjsDropletElement extends HTMLElement {
       const inline = this._readInline<unknown>({ selector: `[data-droplet-payload="${source}"]` });
       if (!inline.found) continue;
       if (!isObject(inline.data)) return { ...inline, source };
-      const result = decoded({ envelope: inline.data });
+      const envelope = inline.data;
+      const result = decoded(() => this.#decode({ envelope, render: this.dataset["dropletRender"] }));
       if ("envelope" in result) return { found: true, data: result.envelope, source };
       const params = { source: `the inline ${source} payload`, reason: result.reason };
       console.error(formatMessage({ message: PAYLOAD_UNDECODABLE, params, droplet: this.dataset["droplet"] }));
@@ -550,7 +556,30 @@ export class DjsDropletElement extends HTMLElement {
    * enhanced form reads an action's answer through.
    */
   decodePayload(envelope: Record<string, unknown>): Record<string, unknown> {
-    return decodePayload({ envelope: structuredClone(envelope), decoders });
+    return this.#decode({ envelope: structuredClone(envelope) });
+  }
+
+  /**
+   * `envelope` decoded into the registry record of the render it names
+   * (`render`, which the fragment's markup id must equal when given), with
+   * this element's tag name, build and droplet: a payload reaches no other
+   * element's promises. The record is held for this element in place of
+   * the one before.
+   */
+  #decode({ envelope, render }: DecodeOfInput): Record<string, unknown> {
+    const key = payloadRecordKey({
+      envelope,
+      element: this.localName,
+      build: this.dataset["dropletBuild"] ?? buildHash ?? "",
+      droplet: this.dataset["droplet"] ?? "",
+      render,
+      fresh: createRenderId,
+    });
+    const result = decodePayload({ envelope, decoders: baseDecoders, key });
+    holdRecord({ key });
+    if (this.#record !== undefined) releaseRecord({ key: this.#record });
+    this.#record = key;
+    return result;
   }
 
   /**
@@ -895,7 +924,7 @@ export class DjsDropletElement extends HTMLElement {
     }
     const payload: unknown = await response.json().catch(() => undefined);
     if (response.ok && isObject(payload)) {
-      const result = decoded({ envelope: payload });
+      const result = decoded(() => this.#decode({ envelope: payload }));
       if ("reason" in result) {
         const params = { source: "the _data answer", reason: result.reason };
         throw new NothingToRender(dropletsError({ message: PAYLOAD_UNDECODABLE, params, droplet }));
@@ -1608,6 +1637,8 @@ export class DjsDropletElement extends HTMLElement {
     this._hydrated = false;
     this._dropClicks();
     await this.#destroyInstance();
+    if (this.#record !== undefined) releaseRecord({ key: this.#record });
+    this.#record = undefined;
   }
 }
 
@@ -1627,6 +1658,10 @@ if (import.meta.env.DEV) {
     location: () => serverLocation({ key: serverKey(elementName, buildHash) }),
   });
 }
+
+// The page's registry of payload promises, before any element reads a payload.
+const { replaced } = installRegistry();
+if (import.meta.env.DEV && replaced) console.warn(formatMessage({ message: REGISTRY_NAME_TAKEN }));
 
 // The tag name comes from `config.element`, so two droplets servers with
 // different names can share a page, each with its own registry.

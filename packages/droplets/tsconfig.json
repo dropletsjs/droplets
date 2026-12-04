@@ -1,6 +1,7 @@
 {
   "extends": "@dropletsjs/shared/tsconfig.base.json",
   "compilerOptions": {
+    "lib": ["ES2023", "ES2024.Promise", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"],
     "paths": {
       "virtual:droplets": ["./src/types/virtual-droplets.ts"],
