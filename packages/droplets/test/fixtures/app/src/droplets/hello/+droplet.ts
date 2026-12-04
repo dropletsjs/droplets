@@ -1,7 +1,17 @@
 import { browser } from "$droplets/env";
 import type { Money } from "../../hooks.ts";
 
-type ServerData = { who: string; when: Date; tags: Map<string, string>; seen: Set<number>; link: URL; big: bigint; price: Money };
+type ServerData = {
+  who: string;
+  when: Date;
+  tags: Map<string, string>;
+  seen: Set<number>;
+  link: URL;
+  big: bigint;
+  price: Money;
+  later: Promise<string>;
+  deep: { list: Promise<string>[] };
+};
 
 /** What the transported values say, read through their own methods: text any engine renders. */
 const kindsOf = (data: ServerData) =>
