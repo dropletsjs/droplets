@@ -4,6 +4,7 @@ import { extname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { unrendered } from "@dropletsjs/shared/vitest";
 import { buildFixture, FIXTURE_ROOT } from "./build-fixture.ts";
 
 const outDir = resolve(FIXTURE_ROOT, "dist-cloudflare-worker");
@@ -89,8 +90,9 @@ describe("worker", () => {
     expect(zipped.headers.get("content-encoding")).toBe("gzip");
     expect(zipped.headers.get("cache-control")).toBe("private, no-store, no-transform");
     // Each render has an id of its own.
-    const unrendered = (html: string) => html.replace(/ data-droplet-render="[^"]+"/, "");
-    expect(unrendered(gunzipSync(Buffer.from(await zipped.arrayBuffer())).toString())).toBe(unrendered(await plain.text()));
+    expect(unrendered({ html: gunzipSync(Buffer.from(await zipped.arrayBuffer())).toString() })).toBe(
+      unrendered({ html: await plain.text() }),
+    );
   });
 
   it("runs hooks and API routes, with the bindings on platform.env", async () => {

@@ -553,7 +553,7 @@ export function installDevElement(DropletElement: typeof DjsDropletElement, env:
       if (run !== element._run) return;
       if (answer.failed) return element.update(payload);
       const host = withoutFormResults(element._host ?? new URL(env.pageUrl()));
-      value = await settle(mod.load ? mod.load({ host, props, data: answer.data }) : answer.data);
+      value = await settle({ value: mod.load ? mod.load({ host, props, data: answer.data }) : answer.data });
     } catch (error) {
       if (run !== element._run) return;
       if (error instanceof env.nothingToRender) {

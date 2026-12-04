@@ -545,20 +545,29 @@ describe("vite dev", () => {
   });
 
   it("renders nothing for a failing droplet without an error page", async () => {
-    // The load's promise field is settled before the render and the inline data.
+    // The load's promise field is settled before the render, and travels as a Promise named for its render.
+    const wire = (prefix: string, render: string) => {
+      const id = `${prefix}:${render}:0`;
+      return { data: { ok: { $$DROPLET_JS_PROMISE$$: id } }, transported: [[["data", "ok"], "Promise"]], settled: { [id]: true }, render };
+    };
     const bare = await (await fetch(`${origin}/droplets/bare`)).text();
     expect(bare).toContain("bare ok");
+    const build = bare.match(/data-droplet-build="([^"]+)"/)?.[1] ?? expect.unreachable("the build attribute");
+    const render = bare.match(/data-droplet-render="([^"]+)"/)?.[1] ?? expect.unreachable("the render attribute");
+    const prefix = `test-droplet:${build}:bare`;
     const inline = bare.match(/data-droplet-payload="data">([^<]+)</)?.[1];
-    expect(inline && JSON.parse(Buffer.from(inline, "base64").toString())).toEqual({ data: { ok: true } });
-    expect(
-      await (
-        await fetch(`${origin}/droplets/bare/_data`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: "{}",
-        })
-      ).json(),
-    ).toEqual({ data: { ok: true } });
+    expect(inline && JSON.parse(Buffer.from(inline, "base64").toString())).toEqual(wire(prefix, render));
+    const answer = (await (
+      await fetch(`${origin}/droplets/bare/_data`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      })
+    ).json()) as { render: string };
+    // `_data` is a payload of its own: a render id of its own, named in the answer.
+    expect(answer.render).toMatch(/^[A-Za-z0-9_-]{16}$/);
+    expect(answer.render).not.toBe(render);
+    expect(answer).toEqual(wire(prefix, answer.render));
     // A field that rejects fails the load, as a throw does.
     for (const query of ["crash", "late"]) {
       const res = await fetch(`${origin}/droplets/bare?${query}`);

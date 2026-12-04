@@ -184,7 +184,7 @@ export const PAYLOAD_NOT_SERIALIZABLE = {
   level: "error",
   what: ({ what, path, reason }: { what: string; path: string; reason: string }) =>
     `the ${what} cannot travel to the browser: ${path} is ${reason}`,
-  fix: "send plain JSON (object literals, arrays, strings, finite numbers, booleans, null) and Date, Map, Set, URL or BigInt values; await promises in the load, and give a class of your own an entry in transport of src/hooks.ts or turn its instances into object literals",
+  fix: "send plain JSON (object literals, arrays, strings, finite numbers, booleans, null) and Date, Map, Set, URL or BigInt values; put a promise in a plain object or array, where the load settles it, or await it yourself, and give a class of your own an entry in transport of src/hooks.ts or turn its instances into object literals",
 } satisfies AnyMessage;
 
 export const ACTION_FAILED = {
