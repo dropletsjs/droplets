@@ -1049,7 +1049,7 @@ export class DjsDropletElement extends HTMLElement {
         const payload = inlinePayload();
         if (payload.failed) return this.#showError({ droplet, contentRoot, mod, error: payload.error, reset: true, run });
         // What the server rendered with: hydration must see the same values.
-        const data = await settle(load(payload));
+        const data = await settle({ value: load(payload) });
         if (run !== this._run) return false;
         await this.#destroyInstance({ fallbackUnmount: mod.unmount });
         if (run !== this._run) return false;
@@ -1085,7 +1085,7 @@ export class DjsDropletElement extends HTMLElement {
         if (run !== this._run) return false;
         if (answered.failed) return this.#showError({ droplet, contentRoot, mod, error: answered.error, reset: true, run });
         if (carried && answered.form !== undefined) form = { form: answered.form };
-        data = await settle(load(answered));
+        data = await settle({ value: load(answered) });
         if (run !== this._run) return false;
       } else {
         data = payload.then(load, (error: unknown) => {

@@ -354,9 +354,9 @@ export function createDevApp({ server, state, runtime }: DevAppOptions): Droplet
     return (await mod.getDropletMeta?.(name)) ?? { exists: true, ssr: true };
   };
 
-  const loadDropletData: LoadDropletData = async (name, event) => {
+  const loadDropletData: LoadDropletData = async (name, event, options) => {
     const mod = await runtime.loadSsrModule();
-    return mod.loadDropletData ? mod.loadDropletData(name, event) : { data: undefined };
+    return mod.loadDropletData ? mod.loadDropletData(name, event, options) : { data: undefined };
   };
 
   const clientEnvironment = () => {
@@ -457,7 +457,8 @@ export function createDevApp({ server, state, runtime }: DevAppOptions): Droplet
       // As the build stores it: `load`'s result in its wire form too, when it goes into the HTML.
       const meta = await mod.getDropletMeta?.(name);
       const encodeData = meta?.hydrate !== false && !config.render.rerunLoad;
-      const result = await (mod.renderDroplet ?? mod.default)?.(name, event, encodeData ? { encodeData } : {});
+      const ids = { element: config.element, build: state.buildHash };
+      const result = await (mod.renderDroplet ?? mod.default)?.(name, event, { ids, ...(encodeData ? { encodeData } : {}) });
       if (!result) return null;
       if (!result.failed) {
         const wire = result.serverWire ?? encodePayload({ value: result.serverData, what: "server data", droplet: name });

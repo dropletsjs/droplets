@@ -100,9 +100,13 @@ type MaybePromise<T> = T | Promise<T>;
 export type RenderDroplet = (
   name: string,
   event: LoadEvent,
-  options?: { form?: unknown; encodeData?: boolean },
+  options?: { form?: unknown; encodeData?: boolean; ids?: { element: string; build: string } },
 ) => MaybePromise<RenderResult | null>;
-export type LoadDropletData = (name: string, event: LoadEvent) => MaybePromise<DropletPayload>;
+export type LoadDropletData = (
+  name: string,
+  event: LoadEvent,
+  options?: { ids?: { element: string; build: string } },
+) => MaybePromise<DropletPayload>;
 export type LoadClientModule = (name: string) => MaybePromise<string | null>;
 export type GetDropletMeta = (name: string) => MaybePromise<DropletMeta>;
 export type GetHandle = () => MaybePromise<Handle | undefined>;
@@ -991,6 +995,8 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
   const renderTimeout = options.building ? Number.POSITIVE_INFINITY : (options.render?.timeout ?? DEFAULTS.render.timeout);
   const encode = options.encodePayload ?? encodeBuiltins;
   const rerunLoad = options.render?.rerunLoad ?? DEFAULTS.render.rerunLoad;
+  // What a render's promise ids name, as the fragment is written.
+  const promiseIds = { element, build: options.buildHash ?? "" };
 
   type WireOfInput = { ctx: DropletContext; payload: { data: unknown; wire?: Encoded | undefined } };
 
@@ -1504,7 +1510,7 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
 
   /** The server load alone, or a payload without load: `{ data: undefined }`. */
   async function loadPayload({ ctx, event }: LoadPayloadInput): Promise<DropletPayload> {
-    return options.loadDropletData ? await options.loadDropletData(ctx.droplet, event) : { data: undefined };
+    return options.loadDropletData ? await options.loadDropletData(ctx.droplet, event, { ids: promiseIds }) : { data: undefined };
   }
 
   type WithinDeadlineInput<T> = { ctx: DropletContext; work: (event: LoadEvent) => MaybePromise<T> };
@@ -1684,7 +1690,10 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
         const probe = c.get("hostProbe");
         let result: RenderResult | null;
         try {
-          result = await options.renderDroplet(ctx.droplet, ctx.event, writesData({ ctx }) ? { encodeData: true } : {});
+          result = await options.renderDroplet(ctx.droplet, ctx.event, {
+            ids: promiseIds,
+            ...(writesData({ ctx }) ? { encodeData: true } : {}),
+          });
         } catch (error) {
           const violation = probe?.violation ?? c.get("prerenderViolation");
           if (isHostUrlPropsErrorInPrerender(error) || isCookiesInPrerenderError(error) || violation) {
@@ -1765,6 +1774,7 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
             ctx,
             work: (event) =>
               options.renderDroplet(ctx.droplet, event, {
+                ids: promiseIds,
                 ...(form === undefined ? {} : { form }),
                 ...(encodeData ? { encodeData } : {}),
               }),

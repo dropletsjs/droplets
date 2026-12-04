@@ -12,6 +12,7 @@ import {
   LOAD_RESULT_NOT_OBJECT,
   LOAD_RETURNED_RESPONSE,
 } from "../errors/runtime.ts";
+import { isSettledPromise, MAX_PAYLOAD_DEPTH, markFulfilled } from "./payload-wire.ts";
 
 /**
  * The props of a droplet component: `data` from the loads, and `children`,
@@ -105,25 +106,51 @@ export function checkLoadResult(droplet: string, file: string, value: unknown): 
   return value;
 }
 
+export type SettleInput = {
+  value: unknown;
+  /**
+   * Rejects to stop waiting: every promise races it. On the server, the
+   * render's deadline; none in the browser and the prerender.
+   */
+  lever?: Promise<never> | undefined;
+  /** On the server: what names each promise of one render. */
+  stamp?: PromiseStamp | undefined;
+};
+
 /**
- * A load's result with its promises resolved: the value, then each of its
- * own fields that is a promise, one level deep and in parallel. What the
- * server renders with, and what hydration renders with, so both see the same
- * values. A rejection rejects the whole, as a load that threw. Own
- * enumerable string keys only; a field is a promise when it has a `then`.
+ * One render's promise naming: each promise `settle()` meets gets
+ * `<prefix>:<n>`, `prefix` the render's record key, `n` counted from 0
+ * across every `settle()` of the render; the same promise met again keeps
+ * its id.
  */
-export async function settle(value: unknown): Promise<unknown> {
-  const resolved: unknown = await value;
-  if (typeof resolved !== "object" || resolved === null) return resolved;
-  const entries = Object.entries(resolved);
-  if (!entries.some(([, field]) => isPromiseLike({ value: field }))) return resolved;
-  // Every field to the end, so none rejects later with nobody listening;
-  // then the first rejection as it was thrown (`error()` stays an answer).
-  const results = await Promise.allSettled(entries.map(([, field]) => field));
-  const failed = results.find((result) => result.status === "rejected");
-  if (failed) throw failed.reason;
-  return Object.fromEntries(entries.map(([key], index) => [key, (results[index] as PromiseFulfilledResult<unknown>).value]));
+export type PromiseStamp = { prefix: string; next: number; seen: WeakMap<object, Promise<{ value: unknown }>> };
+
+export type CreateStampInput = { prefix: string };
+
+export function createStamp({ prefix }: CreateStampInput): PromiseStamp {
+  return { prefix, next: 0, seen: new WeakMap() };
 }
+
+/**
+ * A load's result with its promises settled, at any depth of plain objects
+ * and arrays (class instances, `Map` and `Set` are not walked, as the
+ * encoder does not walk them for promises), in parallel. Each promise stays
+ * a promise in the result: one of our own, raced against `lever`, fulfilled
+ * with its value settled the same way and marked (`status`, `value`), so a
+ * component reads it at once, on the server and at hydrate alike. A
+ * rejection anywhere rejects the whole, as a load that threw. The value is
+ * returned as it is when it holds no promise; otherwise the plain objects
+ * and arrays on the way to one are copies. Own enumerable string keys
+ * only; a value is a promise when it has a `then`; promises this function
+ * (or the browser's decoder) marked are kept as they are.
+ */
+export async function settle({ value, lever, stamp }: SettleInput): Promise<unknown> {
+  const resolved: unknown = await value;
+  if (!hasPromise({ node: resolved, depth: 0, ancestors: new Set() })) return resolved;
+  return (await settleNode({ node: resolved, lever, stamp, depth: 0, ancestors: new Set() })).value;
+}
+
+type Walk = { node: unknown; depth: number; ancestors: ReadonlySet<object> };
 
 type IsPromiseLikeInput = { value: unknown };
 
@@ -131,6 +158,73 @@ function isPromiseLike({ value }: IsPromiseLikeInput): boolean {
   return (
     (typeof value === "object" || typeof value === "function") && value !== null && typeof (value as { then?: unknown }).then === "function"
   );
+}
+
+/** The own keys `settle` walks of `node`, or `null` when it is no plain object or array, too deep or a cycle (the encoder refuses those). */
+function walkedKeys({ node, depth, ancestors }: Walk): Array<string | number> | null {
+  if (typeof node !== "object" || node === null || depth > MAX_PAYLOAD_DEPTH || ancestors.has(node)) return null;
+  const proto: unknown = Object.getPrototypeOf(node);
+  if (proto === Array.prototype) {
+    const items = node as unknown[];
+    const keys: number[] = [];
+    for (let index = 0; index < items.length; index += 1) if (index in items) keys.push(index);
+    return keys;
+  }
+  return proto === Object.prototype || proto === null ? Object.keys(node) : null;
+}
+
+function hasPromise({ node, depth, ancestors }: Walk): boolean {
+  if (isPromiseLike({ value: node })) return !isSettledPromise(node);
+  const keys = walkedKeys({ node, depth, ancestors });
+  if (!keys) return false;
+  const inner = new Set(ancestors).add(node as object);
+  const record = node as Record<string | number, unknown>;
+  return keys.some((key) => hasPromise({ node: record[key], depth: depth + 1, ancestors: inner }));
+}
+
+type SettleNodeInput = Walk & { lever: Promise<never> | undefined; stamp: PromiseStamp | undefined };
+
+/** Boxed: an async function would adopt a promise it returned, and the promise must stay one. */
+type Settled = { value: unknown };
+
+function settleNode({ node, lever, stamp, depth, ancestors }: SettleNodeInput): Promise<Settled> {
+  if (isSettledPromise(node)) return Promise.resolve({ value: node });
+  if (isPromiseLike({ value: node })) {
+    const known = stamp?.seen.get(node as object);
+    if (known) return known;
+    // Named as it is met, so the numbering follows the walk.
+    const id = stamp ? `${stamp.prefix}:${stamp.next++}` : undefined;
+    // Our own promise: what `/stream` will settle later instead of awaiting.
+    const ours = Promise.race(lever ? [node as PromiseLike<unknown>, lever] : [node as PromiseLike<unknown>])
+      .then((resolved) => settleNode({ node: resolved, lever, stamp, depth: depth + 1, ancestors }))
+      .then((settled) => settled.value);
+    const result = ours.then((value) => ({ value: markFulfilled({ promise: ours, value, id }) }));
+    stamp?.seen.set(node as object, result);
+    return result;
+  }
+  return settleTree({ node, lever, stamp, depth, ancestors });
+}
+
+async function settleTree({ node, lever, stamp, depth, ancestors }: SettleNodeInput): Promise<Settled> {
+  const keys = walkedKeys({ node, depth, ancestors });
+  if (!keys) return { value: node };
+  const inner = new Set(ancestors).add(node as object);
+  const record = node as Record<string | number, unknown>;
+  // Every branch to the end, so none rejects later with nobody listening;
+  // then the first rejection as it was thrown (`error()` stays an answer).
+  const results = await Promise.allSettled(
+    keys.map((key) => settleNode({ node: record[key], lever, stamp, depth: depth + 1, ancestors: inner })),
+  );
+  const failed = results.find((result) => result.status === "rejected");
+  if (failed) throw failed.reason;
+  const values = results.map((result) => (result as PromiseFulfilledResult<Settled>).value.value);
+  if (values.every((value, index) => value === record[keys[index] as string | number])) return { value: node };
+  const copy = (Array.isArray(node) ? node.slice() : Object.create(Object.getPrototypeOf(node))) as Record<string | number, unknown>;
+  keys.forEach((key, index) => {
+    // Defined, not assigned: an own `__proto__` key stays a key.
+    Object.defineProperty(copy, key, { value: values[index], writable: true, enumerable: true, configurable: true });
+  });
+  return { value: copy };
 }
 
 export type HandleDropletErrorFn = (input: { error: unknown }) => unknown;

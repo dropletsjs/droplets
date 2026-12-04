@@ -672,9 +672,108 @@ describe("<djs-droplet>", () => {
         "<div data-droplet-entry><p>ssr</p></div></djs-droplet>",
     );
     await tick();
-    const data = fake.default.mock.calls[0]?.[1];
+    const data = fake.default.mock.calls[0]?.[1] as { title: string; comments: Promise<unknown> & { status?: string; value?: unknown } };
     expect(data).not.toBeInstanceOf(Promise);
-    expect(data).toEqual({ title: "Hi", comments: ["a"] });
+    expect(data.title).toBe("Hi");
+    // Still a promise, settled: read at once, as the server rendered it.
+    expect(data.comments).toBeInstanceOf(Promise);
+    expect(data.comments.status).toBe("fulfilled");
+    expect(data.comments.value).toEqual(["a"]);
+  });
+
+  it("hands a prerendered fragment embedded twice the same promises, from one record dropped with the last element", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    const fake = fakeModule();
+    const id = "djs-droplet:test01:hello:q2Vb0kRZ8mT1xYc3:0";
+    const payload = encode({
+      data: { later: { $$DROPLET_JS_PROMISE$$: id } },
+      transported: [[["data", "later"], "Promise"]],
+      settled: { [id]: "soon" },
+      render: "q2Vb0kRZ8mT1xYc3",
+    });
+    const fragment =
+      '<djs-droplet data-droplet="hello" data-droplet-build="test01" data-droplet-render="q2Vb0kRZ8mT1xYc3">' +
+      `<script type="application/text" data-droplet-payload="data">${payload}</script>` +
+      "<div data-droplet-entry><p>ssr</p></div></djs-droplet>";
+    mount(fragment + fragment);
+    await tick();
+    const [one, two] = fake.default.mock.calls.map((call) => (call[1] as { later: Promise<unknown> & { value?: unknown } }).later);
+    expect(one).toBeInstanceOf(Promise);
+    expect(two).toBe(one);
+    expect(one?.value).toBe("soon");
+
+    const { records } = (globalThis as unknown as { __DROPLETS_JS__: { records: Map<string, { users: number }> } }).__DROPLETS_JS__;
+    const keys = [...records.keys()].filter((key) => key.endsWith(":hello:q2Vb0kRZ8mT1xYc3"));
+    expect(keys).toHaveLength(1);
+    expect(keys[0]).toMatch(/^djs-droplet:[^:]*:hello:q2Vb0kRZ8mT1xYc3$/);
+    const elements = [...document.querySelectorAll("djs-droplet")];
+    elements[0]?.remove();
+    await tick();
+    expect(records.has(keys[0] as string)).toBe(true);
+    elements[1]?.remove();
+    await tick();
+    expect(records.has(keys[0] as string)).toBe(false);
+  });
+
+  it("refuses a fragment payload whose render or promise ids are another element's, and asks _data", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const render = "q2Vb0kRZ8mT1xYc3";
+    const promised = ({ prefix, named }: { prefix: string; named: string }) => {
+      const id = `${prefix}:0`;
+      return encode({
+        data: { later: { $$DROPLET_JS_PROMISE$$: id } },
+        transported: [[["data", "later"], "Promise"]],
+        settled: { [id]: 1 },
+        render: named,
+      });
+    };
+    const cases = [
+      { payload: promised({ prefix: `djs-droplet:test01:hello:${render}`, named: "otherRenderId000" }), reason: "other than the markup's" },
+      { payload: promised({ prefix: `djs-droplet:test01:cart:${render}`, named: render }), reason: "another element or render" },
+      { payload: promised({ prefix: `other-tag:test01:hello:${render}`, named: render }), reason: "another element or render" },
+    ];
+    for (const { payload, reason } of cases) {
+      error.mockClear();
+      const fetchSpy = vi.fn(async () => json({ body: { data: { ok: true } } }));
+      vi.stubGlobal("fetch", fetchSpy);
+      fakeModule();
+      mount(
+        `<djs-droplet data-droplet="hello" data-droplet-build="test01" data-droplet-render="${render}">` +
+          `<script type="application/text" data-droplet-payload="context">${encode({ host: "https://host.test/a", props: {} })}</script>` +
+          `<script type="application/text" data-droplet-payload="data">${payload}</script>` +
+          "<div data-droplet-entry><p>ssr</p></div></djs-droplet>",
+      );
+      await tick();
+      expect(String(error.mock.calls[0]?.[0]), reason).toContain(reason);
+      expect(fetchSpy).toHaveBeenCalledOnce();
+      document.body.innerHTML = "";
+      await tick();
+    }
+  });
+
+  it("decodes a _data answer's promises into the render the answer names", async () => {
+    const named = "dataRenderId0000";
+    const id = `djs-droplet:test01:hello:${named}:0`;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        json({
+          body: {
+            data: { later: { $$DROPLET_JS_PROMISE$$: id } },
+            transported: [[["data", "later"], "Promise"]],
+            settled: { [id]: "soon" },
+            render: named,
+          },
+        }),
+      ),
+    );
+    const fake = fakeModule();
+    mount('<djs-droplet data-droplet="hello" data-droplet-build="test01"></djs-droplet>');
+    await tick();
+    const data = (await dataOf({ fake })).data as { later: Promise<unknown> & { value?: unknown } };
+    expect(data.later.value).toBe("soon");
+    const { records } = (globalThis as unknown as { __DROPLETS_JS__: { records: Map<string, unknown> } }).__DROPLETS_JS__;
+    expect(records.has(`djs-droplet:test01:hello:${named}`)).toBe(true);
   });
 
   it("mounts at once with data as a promise, its fields as the load returned them", async () => {

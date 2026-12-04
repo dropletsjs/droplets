@@ -8,6 +8,24 @@ import { fileURLToPath } from "node:url";
 import { createBuilder, type PluginOption } from "vite";
 import type { ViteUserConfig } from "vitest/config";
 
+export type UnrenderedInput = { html: string };
+
+/**
+ * A fragment with its render id taken out, so two renders of one request
+ * compare equal: the id is in its `data-droplet-render` and in the promise
+ * ids of its base64 data payload.
+ */
+export function unrendered({ html }: UnrenderedInput): string {
+  const render = / data-droplet-render="([^"]+)"/.exec(html)?.[1];
+  if (!render) return html;
+  return html
+    .replace(
+      /(data-droplet-payload="(?:data|server)">)([^<]+)</g,
+      (_all, open: string, body: string) => `${open}${Buffer.from(body, "base64").toString().replaceAll(render, "R")}<`,
+    )
+    .replaceAll(render, "R");
+}
+
 /** happy-dom, where a `<link rel="stylesheet">` the element appends must not throw. */
 export const happyDom = {
   environment: "happy-dom",

@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { resolveConfig } from "@dropletsjs/droplets";
-import { fromBuild, onFreePort, rawGet, stopServer, waitForServer } from "@dropletsjs/shared/vitest";
+import { fromBuild, onFreePort, rawGet, stopServer, unrendered, waitForServer } from "@dropletsjs/shared/vitest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { node } from "../src/index.ts";
 import { buildFixture, FIXTURE_ROOT } from "./build-fixture.ts";
@@ -83,8 +83,7 @@ describe("node", () => {
       expect(zipped.headers["cache-control"]).toBe("private, no-store, no-transform");
       expect(zipped.headers["vary"]).toContain("accept-encoding");
       // Each render has an id of its own.
-      const unrendered = (html: string) => html.replace(/ data-droplet-render="[^"]+"/, "");
-      expect(unrendered(gunzipSync(zipped.body).toString())).toBe(unrendered(plain.body.toString()));
+      expect(unrendered({ html: gunzipSync(zipped.body).toString() })).toBe(unrendered({ html: plain.body.toString() }));
     } finally {
       await stopServer({ child });
     }

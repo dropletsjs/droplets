@@ -2,7 +2,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { readFile, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { freePort, listensOn, onFreePort, rawGet, renderTimeoutProbe, waitForServer } from "@dropletsjs/shared/vitest";
+import { freePort, listensOn, onFreePort, rawGet, renderTimeoutProbe, unrendered, waitForServer } from "@dropletsjs/shared/vitest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildFixture, FIXTURE_ROOT } from "./build-fixture.ts";
 
@@ -85,8 +85,7 @@ describe.skipIf(!hasBun)("bun entry", () => {
     expect(zipped.headers["cache-control"]).toBe("private, no-store, no-transform");
     expect(zipped.headers["vary"]).toContain("accept-encoding");
     // Each render has an id of its own.
-    const unrendered = (html: string) => html.replace(/ data-droplet-render="[^"]+"/, "");
-    expect(unrendered(gunzipSync(zipped.body).toString())).toBe(unrendered(plain.body.toString()));
+    expect(unrendered({ html: gunzipSync(zipped.body).toString() })).toBe(unrendered({ html: plain.body.toString() }));
   });
 
   it("does not listen when imported", async () => {
