@@ -9,14 +9,19 @@ What ships is described by the guides at https://dropletsjs.dev; where the two d
 
 - What a droplet sends the browser (the server load's data, an action's
   result as `form` or as the JSON answer) is plain JSON plus `Date`, `Map`,
-  `Set`, `URL` and `BigInt`, nested. It is checked on every render, so a
+  `Set`, `URL`, `BigInt` and (since 1.0.4) `Promise`, nested. A load's
+  promises in plain objects and arrays are settled and stay promises,
+  marked `status`/`value`; one elsewhere is refused. It is checked on every render, so a
   value that renders at SSR never fails only later through `_data`.
 - Wire form: each value in its JSON form in place (ISO string, `[k, v]`
   pairs, array, `href`, decimal string), and a side table next to
-  `data`/`form`, `transported: [[path, name], …]`, inner values first,
+  `data`/`form`, `transported: [[path, name], …]` (a promise is `{ "$$DROPLET_JS_PROMISE$$": "<id>" }`
+  in place, the id `<element-name>:<build-hash>:<droplet-id>:<render-id>:<n>` that
+  `settle()` gave it, its value at `settled["<id>"]`, its own values listed at
+  `["settled", "<id>", …]`, the render named under `render`), inner values first,
   absent when empty: a plain payload is byte for byte what it was.
 - A value outside the contract (a cycle, a function, a class with no
-  transport, a promise, `undefined` in an array, `NaN`) is a render error
+  transport, an unsettled promise, `undefined` in an array, `NaN`) is a render error
   naming its path (`payload-not-serializable`): `+error` for a load, `500`
   for an action. This replaces the action's own plain-JSON check.
 - Only the browser decodes, over a payload its own server sent: names reach

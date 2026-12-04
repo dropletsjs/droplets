@@ -82,6 +82,7 @@ export const upper = (value: unknown) => String(value).toUpperCase();
 - **In the browser** a template has no behaviour of its own: `hydrate` keeps
   the server HTML and wires the host's children; `mount` renders the template
   (client-only droplets, error pages). A load returning a promise is awaited.
+- A template cannot wait: `awaitedData()` (`runtime.ts`) hands it every promise in `data`'s plain objects and arrays as its value, on the server, at mount and on a dev update; `componentTypes` is the package, whose `DropletProps` types `data` through `AwaitedData`. Core warns once per droplet under `vite dev` and in the prerender (`handlebars-data-promise`).
 
 ### Options
 

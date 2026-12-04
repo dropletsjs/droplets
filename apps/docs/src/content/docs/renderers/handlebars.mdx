@@ -156,6 +156,14 @@ droplets error handlebars-partial-style
 
 ## Specifics
 
+- **Promises arrive as their values.** A template cannot wait, so the
+  renderer hands it the value of every promise in `data`, at any depth, on
+  the server and in the browser: `{{data.comments.length}}` works for a load
+  that returns `comments: db.comments()`. The types in `./$types` say the
+  same (`data.comments` is `Comment[]`). `vite dev`, and `vite build` while it
+  prerenders, warn once per droplet whose data holds a promise (`droplets warning
+  handlebars-data-promise`); see [Data may be a
+  promise](/guides/writing-droplets/#data-may-be-a-promise).
 - **No behavior in the browser.** A template is HTML with holes; Handlebars
   has no events or state, so the renderer has nothing to attach. `hydrate`
   keeps the server's HTML and wires the host's children into it; `mount`
