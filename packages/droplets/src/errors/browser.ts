@@ -57,6 +57,13 @@ export const PAYLOAD_UNDECODABLE = {
   fix: "serve the fragment and the answers exactly as the droplets server wrote them, to a page that loads the same build's /index.js; a host must not change the payload or its transported list",
 } satisfies AnyMessage;
 
+export const REGISTRY_NAME_TAKEN = {
+  code: "registry-name-taken",
+  level: "warning",
+  what: "globalThis.__DROPLETS_JS__ held something else; /index.js replaced it with its registry",
+  fix: "leave globalThis.__DROPLETS_JS__ to Droplets: a host may only push to it, as an array, before /index.js loads",
+} satisfies AnyMessage;
+
 export const DATA_ANSWER_UNUSABLE = {
   code: "data-answer-unusable",
   level: "error",
@@ -258,6 +265,10 @@ export const BROWSER_PAGES: ErrorPages = {
   "payload-undecodable": {
     when: "In the browser, when a droplet's inline data payload, its _data answer or an enhanced form's action answer lists a transported value (Date, Map, Set, URL, BigInt) this page cannot decode: the inline payload is skipped for _data, the others render nothing.",
     see: "/integrate/http-contract/",
+  },
+  "registry-name-taken": {
+    when: "Under vite dev, in the browser, when /index.js starts and globalThis.__DROPLETS_JS__ holds something that is neither an array nor the Droplets registry.",
+    see: "/guides/writing-droplets/#data-may-be-a-promise",
   },
   "data-answer-unusable": {
     when: "In the browser, when a droplet's _data request answers neither its payload nor an error page's (500 or 504 with { error }): a 404, a redirect, a proxy's page.",

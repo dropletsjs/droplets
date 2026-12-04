@@ -6,6 +6,7 @@ import {
   type PayloadTransport,
   wireEnvelope,
 } from "../../src/runtime/payload-encode.server.ts";
+import { markFulfilled } from "../../src/runtime/payload-wire.ts";
 
 type RefusedInput = { value: unknown };
 
@@ -19,6 +20,8 @@ function refused({ value }: RefusedInput): PayloadContractError {
   }
   return expect.unreachable("a contract error");
 }
+
+const KEY = "djs-droplet:36a187:hello:q2Vb0kRZ8mT1xYc3";
 
 describe("encodePayload", () => {
   it("leaves plain JSON as it is, with an empty table", () => {
@@ -84,7 +87,8 @@ describe("encodePayload", () => {
       [{ s: Symbol("x") }, "s is a symbol"],
       [{ k: new (class Thing {})() }, "k is a Thing with no transport"],
       [{ m: new (class Money extends Map {})() }, "m is a Money with no transport"],
-      [{ p: Promise.resolve(1) }, "p is a promise: await it in the load"],
+      [{ p: Promise.resolve(1) }, "p is an unsettled promise"],
+      [{ m: new Map([["p", Promise.resolve(1)]]) }, "m[0][1] is an unsettled promise"],
       [{ list: [1, undefined] }, "list[1] is undefined"],
       [{ list: holey }, "list[0] is a hole in a sparse array"],
       [{ n: Number.NaN }, "n is NaN"],
@@ -103,6 +107,64 @@ describe("encodePayload", () => {
       expect(error.code).toBe("payload-not-serializable");
     }
     expect(refused({ value: () => 1 }).path).toBe("the value itself");
+  });
+
+  it("carries a settled promise as a marker of the id settle() gave it, its value encoded apart, at any depth", () => {
+    let n = 0;
+    const marked = (value: unknown) => markFulfilled({ promise: Promise.resolve(value), value, id: `${KEY}:${n++}` });
+    const inner = marked(1);
+    const value = {
+      later: marked("soon"),
+      done: marked(undefined),
+      deep: { list: [marked(new Date(0))] },
+      tags: marked(new Map([["a", inner]])),
+    };
+    const m = (id: number) => ({ $$DROPLET_JS_PROMISE$$: `${KEY}:${id}` });
+    expect(encodePayload({ value, what: "server data" })).toEqual({
+      value: { later: m(1), done: m(2), deep: { list: [m(3)] }, tags: m(4) },
+      transported: [
+        [["later"], "Promise"],
+        [["done"], "Promise"],
+        [["deep", "list", 0], "Promise"],
+        [["tags"], "Promise"],
+      ],
+      settled: [
+        { id: `${KEY}:1`, value: "soon", transported: [] },
+        { id: `${KEY}:2`, value: null, transported: [[[], "undefined"]] },
+        { id: `${KEY}:3`, value: "1970-01-01T00:00:00.000Z", transported: [[[], "Date"]] },
+        { id: `${KEY}:0`, value: 1, transported: [] },
+        {
+          id: `${KEY}:4`,
+          value: [["a", m(0)]],
+          transported: [
+            [[0, 1], "Promise"],
+            [[], "Map"],
+          ],
+        },
+      ],
+    });
+  });
+
+  it("refuses a settled promise without the id of its render", () => {
+    const unnamed = markFulfilled({ promise: Promise.resolve(1), value: 1 });
+    expect(() => encodePayload({ value: { p: unnamed }, what: "server data" })).toThrow(/settled without its render's id/);
+  });
+
+  it("names a refused value inside a promise by its whole path", () => {
+    const marked = (value: unknown) => markFulfilled({ promise: Promise.resolve(value), value, id: `${KEY}:0` });
+    expect(() => encodePayload({ value: { a: [marked({ b: () => 1 })] }, what: "server data" })).toThrow(/a\[0\]\.b is a function/);
+  });
+
+  it("refuses an envelope with promises in two parts, or of two renders", () => {
+    const marked = markFulfilled({ promise: Promise.resolve(1), value: 1, id: `${KEY}:0` });
+    const data = encodePayload({ value: { p: marked }, what: "server data" });
+    const form = encodePayload({ value: { p: marked }, what: "action result" });
+    const mixed = expect.objectContaining({ code: "payload-promises-mixed" });
+    expect(() => wireEnvelope({ parts: { data, form } })).toThrow(mixed);
+    const other = markFulfilled({ promise: Promise.resolve(2), value: 2, id: "djs-droplet:36a187:hello:otherRenderId000:1" });
+    const both = encodePayload({ value: { p: marked, q: other }, what: "server data" });
+    expect(() => wireEnvelope({ parts: { data: both } })).toThrow(mixed);
+    expect(wireEnvelope({ parts: { data } })).toMatchObject({ render: "q2Vb0kRZ8mT1xYc3" });
   });
 
   it("takes a shared reference that is no cycle", () => {

@@ -466,7 +466,8 @@ export function createDevApp({ server, state, runtime }: DevAppOptions): Droplet
           html: result.html ?? result.body ?? "",
           data: wire.value,
           transported: wire.transported,
-          ...(loaded ? { loadResult: { data: loaded.value, transported: loaded.transported } } : {}),
+          ...(wire.settled ? { settled: wire.settled } : {}),
+          ...(loaded ? { loadResult: { data: loaded.value, transported: loaded.transported, settled: loaded.settled } } : {}),
           ...(result.hasLoad === false ? { hasLoad: false as const } : {}),
         };
       }
