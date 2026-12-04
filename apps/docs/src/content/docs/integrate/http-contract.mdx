@@ -65,7 +65,7 @@ rendering but still runs the server load, and `?clientOnly` skips both.
 default tag name):
 
 ```html
-<djs-droplet data-droplet="hello" data-droplet-build="36a187" data-droplet-render="dfks2s">
+<djs-droplet data-droplet="hello" data-droplet-build="36a187" data-droplet-render="q2Vb0kRZ8mT1xYc3">
   <script type="application/text" data-droplet-payload="context">eyJob3N0Ijoi…</script>
   <script type="application/text" data-droplet-payload="data">eyJkYXRhIjp7…</script>
   <link rel="stylesheet" href="https://drops.example.com/droplets/hello/style.css?c=36a187" data-droplet-style>
@@ -103,7 +103,7 @@ writes server data by hand for `load` to shape writes it as
 ### Transported values
 
 The fragment's data envelope, the `_data` answer and an action's JSON answer
-are plain JSON. A `Date`, `Map`, `Set`, `URL` or `BigInt` in the server
+are plain JSON. A `Date`, `Map`, `Set`, `URL`, `BigInt` or settled promise in the server
 load's data, `load`'s result or an action's result travels in its JSON form,
 and the envelope lists where each one is under `"transported"`:
 
@@ -114,6 +114,7 @@ and the envelope lists where each one is under `"transported"`:
 | `Set` | an array of its values | `Set` |
 | `URL` | its `href` | `URL` |
 | `BigInt` | its decimal string | `BigInt` |
+| a promise the load settled | `{ "$$DROPLET_JS_PROMISE$$": "<id>" }`; its value goes under `"settled"` | `Promise` |
 | a type of [`transport`](/guides/writing-droplets/#your-own-types) in `src/hooks.ts` | what its `encode` returns | its entry's name |
 
 ```json
@@ -128,8 +129,44 @@ and the envelope lists where each one is under `"transported"`:
 ```
 
 - Each entry is `[path, name]`: the path is a list of keys and array
-  indices from the envelope's root, starting at `"data"`, `"server"` or
-  `"form"`.
+  indices from the envelope's root, starting at `"data"`, `"server"`,
+  `"form"` or `"settled"`.
+- A promise's place holds a marker, `{ "$$DROPLET_JS_PROMISE$$": "<id>" }`,
+  and its value goes under `"settled"`, keyed by that id. The id is
+  `<element-name>:<build-hash>:<droplet-id>:<render-id>:<n>`: the tag the
+  fragment is written with, its `data-droplet-build`, the droplet, the
+  render, and a number the server counts from `0` across the render's loads
+  as it meets each promise; the same promise met twice keeps its id. The
+  envelope names its render under `"render"`: the fragment's
+  `data-droplet-render` when it has markup, a render id of its own for a
+  `_data` answer and a fragment without markup. A value under `"settled"` is
+  in its JSON form like any other, its own transported values listed at
+  `["settled", "<id>", …]`; a promise inside it is a marker there, with its
+  own id and its own value. A promise that resolved to `undefined` holds
+  `null`, listed as `undefined`:
+
+  ```json
+  {
+    "data": { "reviews": { "$$DROPLET_JS_PROMISE$$": "djs-droplet:36a187:reviews:q2Vb0kRZ8mT1xYc3:0" } },
+    "transported": [
+      [["data", "reviews"], "Promise"],
+      [["settled", "djs-droplet:36a187:reviews:q2Vb0kRZ8mT1xYc3:0", 0, "at"], "Date"]
+    ],
+    "settled": {
+      "djs-droplet:36a187:reviews:q2Vb0kRZ8mT1xYc3:0": [{ "text": "Great tea", "at": "2026-01-02T03:04:05.000Z" }]
+    },
+    "render": "q2Vb0kRZ8mT1xYc3"
+  }
+  ```
+
+  `"settled"` and `"render"` are absent when there is no promise. The
+  marker is a promise only where a `Promise` entry lists it; an object with
+  that key anywhere else is plain data. Each marker has its value under
+  `"settled"` and each value a marker. The browser takes the element, build
+  and droplet from the element reading the payload, and the render from
+  `"render"`, which must be the markup's own when the fragment has markup;
+  a marker with any other key, an id of another element, build, droplet or
+  render, or a value without its marker makes the payload unreadable.
 - Inner values come first, so a reader that turns each entry back in order
   meets a `Set` inside a `Map` before the `Map`.
 - `"transported"` is absent when there is nothing to list: an envelope of

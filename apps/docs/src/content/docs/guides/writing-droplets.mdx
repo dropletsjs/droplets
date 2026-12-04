@@ -178,7 +178,9 @@ then travels in its place. They can hold:
 - `Date`, `Map`, `Set`, `URL` and `BigInt`, nested anywhere (a `Map` of
   `Set`s of `URL`s is fine). The component and the browser's `load` get
   them back as the same types: `data.when.getFullYear()` works on both
-  sides.
+  sides;
+- promises in plain objects and arrays, which the load settles and keep
+  their place as settled promises ([Data may be a promise](#data-may-be-a-promise)).
 
 ```ts
 // src/droplets/hello/+droplet.server.ts
@@ -197,7 +199,8 @@ with `console.error`. The server data is checked on every render, the
 universal load's result whenever it goes into the fragment (not for a
 droplet that never hydrates, nor with `render.rerunLoad`). Refused are:
 
-- a function, a symbol, a promise (await it in the load);
+- a function, a symbol, a promise inside a `Map`, a `Set` or a class
+  instance (the load does not settle it there);
 - an instance of any other class, a subclass of `Map` or `Date` included,
   unless [a transport of your own](#your-own-types) carries it;
 - a cycle (a value that holds itself; the same object in two places is
@@ -248,7 +251,7 @@ same way.
   The JSON form may hold built-in values (a `Date`), which travel as well.
 - In the browser, `decode` gets that JSON form back and returns the value.
   Type `json` as `encode` returns it.
-- An entry named like a built-in (`Date`, `Map`, `Set`, `URL`, `BigInt`) is
+- An entry named like a built-in (`Date`, `Map`, `Set`, `URL`, `BigInt`, `Promise`, `undefined`) is
   ignored and the built-in wins. So is an entry that is not an object with
   `encode` and `decode` functions, and all of `transport` when it is not a
   plain object. `vite dev` warns about each one
@@ -551,17 +554,53 @@ export const load = ({ props }: LoadEvent) => ({
 });
 ```
 
-On the server, and when the browser hydrates, those fields are settled before
-rendering: the component gets plain values, and the inline payload and `_data`
-carry them settled. A field that rejects fails the load with that error, so
-`error()` and `redirect()` inside a field still count.
+Promises stay promises, at any depth of plain objects and arrays
+(`{ feed: { items: [db.item(1)] } }` too). Before rendering, the server
+settles every one of them, in parallel, and the component gets each one as
+a promise again: already fulfilled, and marked the way React's `use()` reads
+it (`status: "fulfilled"`, `value`), so `use(data.user)` returns at once
+and `{#await data.user}` or `await data.user` see the value. The same holds
+when the browser hydrates, after a `_data` refresh and for the browser's own
+`load`: the fragment and `_data` carry each settled promise (listed as
+`Promise` under `transported`), and the browser turns it back into one.
+`+droplet.ts`'s `load` on the server gets the server data's promises the same
+way, so `await data.user` works there too.
+
+- **A rejection anywhere fails the whole load** with that error, as a throw
+  does: `error()` and `redirect()` inside a promise still count, and the
+  droplet shows its [error page](/guides/errors/). No promise is left
+  pending for the component to handle.
+- **`render.timeout` covers them:** a promise still open at the deadline
+  answers 504, as a slow load does.
+- **Only plain objects and arrays are walked.** A promise inside a `Map`, a
+  `Set` or a class instance is not settled, and refused as data
+  ([What data can be](#what-data-can-be)).
+- **Handlebars awaits them.** A template cannot wait, so the Handlebars
+  renderer hands it each promise's value (`{{data.user.name}}`), and its
+  `./$types` say so (`data.user` is `User`, not `Promise<User>`). `vite dev`,
+  and `vite build` while it prerenders, warn once per Handlebars droplet
+  whose data holds a promise (`droplets warning handlebars-data-promise`); production says
+  nothing.
+- Engines that render a pending branch for any promise on the server
+  (Svelte's `{#await}`, Solid's `Suspense`, Lit's `until`) do so for these
+  too, and show the value once hydrated.
 
 A droplet mounted in the browser **from scratch** (client-only, no server
-markup, a dev remount) mounts at once with `data` as a promise of what `_data`
-and `+droplet.ts` answer. Read it the framework's way; the
+markup, a dev remount) mounts at once with `data` itself as a promise of what
+`_data` and `+droplet.ts` answer. Read it the framework's way; the
 [renderer pages](/renderers/) have the pattern for each one. Svelte
 without `experimental.async` and Handlebars wait for the data instead, so
 `data.x` works everywhere.
+
+The browser keeps the promises a payload carries in a registry of the page,
+`globalThis.__DROPLETS_JS__`, which `/index.js` creates: one record per
+render, keyed `<element-name>:<build-hash>:<droplet-id>:<render-id>`, its
+promises by their id in the payload, `<element-name>:<build-hash>:<droplet-id>:<render-id>:<n>`; a payload reaches only the promises of the element that reads it. The same prerendered fragment
+embedded twice shares one record, so both read the same promises; a record
+goes when the last element reading it does. The name is reserved for
+Droplets; what it holds is internal. Hosts may push to it later, before or
+after `/index.js` loads (`(globalThis.__DROPLETS_JS__ ??= []).push(...)`);
+no line format is defined yet.
 
 ## Children
 
