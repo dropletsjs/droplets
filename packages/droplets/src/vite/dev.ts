@@ -27,6 +27,7 @@ import { checkImportMap, type ImportMapWarning } from "./importmap-check.ts";
 import { loadIndexHtml } from "./index-html.ts";
 import { externalsList, type PluginState } from "./state.ts";
 import { syncTypes } from "./sync-types.ts";
+import { createPromiseWarning } from "./template-promises.ts";
 import { clientEntryId, RESOLVED_VIRTUAL_DROPLETS } from "./virtual.ts";
 import { replacers } from "../runtime/host-tokens.ts";
 import { encodePayload, isPayloadContractError } from "../runtime/payload-encode.server.ts";
@@ -343,10 +344,18 @@ export type DevAppOptions = { server: ViteDevServer; state: PluginState; runtime
 export function createDevApp({ server, state, runtime }: DevAppOptions): DropletsApp {
   const { config } = state;
 
+  const warnPromises = createPromiseWarning();
+  const rendererOf = (name: string) => state.entries.find((entry) => entry.id === name)?.renderer;
+
   const renderDroplet: RenderDroplet = async (name, event, options) => {
     const mod = await runtime.loadSsrModule();
     const render = mod.renderDroplet ?? mod.default;
-    return render ? render(name, event, options) : null;
+    const result = render ? await render(name, event, options) : null;
+    if (result && !result.failed) {
+      const tables = [result.serverWire?.transported, result.dataWire?.transported];
+      warnPromises({ droplet: name, renderer: rendererOf(name), tables });
+    }
+    return result;
   };
 
   const getDropletMeta: GetDropletMeta = async (name) => {
@@ -356,7 +365,9 @@ export function createDevApp({ server, state, runtime }: DevAppOptions): Droplet
 
   const loadDropletData: LoadDropletData = async (name, event, options) => {
     const mod = await runtime.loadSsrModule();
-    return mod.loadDropletData ? mod.loadDropletData(name, event, options) : { data: undefined };
+    const payload = mod.loadDropletData ? await mod.loadDropletData(name, event, options) : { data: undefined };
+    if (!payload.failed) warnPromises({ droplet: name, renderer: rendererOf(name), tables: [payload.wire?.transported] });
+    return payload;
   };
 
   const clientEnvironment = () => {

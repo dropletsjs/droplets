@@ -48,8 +48,31 @@ import { handlebarsPlugin, type HandlebarsRendererOptions } from "./plugin.ts";
 
 export type { HandlebarsRendererOptions, PrecompileOptions } from "./plugin.ts";
 
-/** The context of `+droplet.hbs`: `{{data.…}}`, and `{{form.…}}` after a form action. */
-export type DropletContext<Data = unknown, Form = unknown> = { data: Data; form?: Form };
+/**
+ * `T` as a template sees it: each promise in its plain objects and arrays,
+ * at any depth, as the value it fulfilled with.
+ */
+export type AwaitedData<T> =
+  T extends PromiseLike<infer V>
+    ? AwaitedData<V>
+    : T extends (...args: never[]) => unknown
+      ? T
+      : T extends Date | URL | RegExp | Map<unknown, unknown> | Set<unknown>
+        ? T
+        : T extends readonly unknown[]
+          ? { [K in keyof T]: AwaitedData<T[K]> }
+          : T extends object
+            ? { [K in keyof T]: AwaitedData<T[K]> }
+            : T;
+
+/** The context of `+droplet.hbs`: `{{data.…}}`, its promises as their values, and `{{form.…}}` after a form action. */
+export type DropletContext<Data = unknown, Form = unknown> = { data: AwaitedData<Data>; form?: Form };
+
+/** What `./$types` types a Handlebars droplet's props with: `data`'s promises as their values. */
+export type DropletProps<Data = unknown, Form = unknown> = DropletContext<Data, Form> & { children?: unknown };
+
+/** What `./$types` types a Handlebars error page's props with. */
+export type DropletErrorProps<Err = unknown> = { error: Err; children?: unknown };
 
 /** The context of `+error.hbs`: `{{error.…}}`. */
 export type DropletErrorContext<Err = unknown> = { error: Err };
@@ -66,6 +89,8 @@ export function handlebars(options: HandlebarsRendererOptions = {}): DropletRend
     name: "handlebars",
     extensions: [".hbs"],
     packages: ["handlebars", "@dropletsjs/renderer-handlebars"],
+    // A template's `data` has its promises awaited: so do its types.
+    componentTypes: "@dropletsjs/renderer-handlebars",
     plugins: [handlebarsPlugin(options)],
     server: resolve(packageRoot, "dist/server.js"),
     client: resolve(packageRoot, "dist/client.js"),

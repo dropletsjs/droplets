@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { connect, type PlainResponse, plainRequest, toResponse } from "../core/app-thread.ts";
 import { loadJsonFile, writeTextFile } from "../core/fs.ts";
 import { logger } from "../core/logger.ts";
+import { createPromiseWarning } from "./template-promises.ts";
 import {
   PRERENDER_FILE_ERROR_PAGE,
   PRERENDER_FILE_HEADERS_DROPPED,
@@ -195,6 +196,7 @@ export async function prerender({ state, ssrEntry }: PrerenderInput): Promise<Pr
     errorFormat: state.config.errorFormat,
   };
   const app = connect({ file: resolve(packageDist, "vite/prerender-worker.js"), workerData });
+  const warnPromises = createPromiseWarning();
   try {
     let count = 0;
     let files = 0;
@@ -233,6 +235,8 @@ export async function prerender({ state, ssrEntry }: PrerenderInput): Promise<Pr
           continue;
         }
         const render = (await response.json()) as BuildRender;
+        if (!render.failed)
+          warnPromises({ droplet: entry.id, renderer: entry.renderer, tables: [render.transported, render.loadResult?.transported] });
         outcome.key = render.key;
         if (render.failed) outcome.failed = true;
         if (render.headers) outcome.headers = render.headers;

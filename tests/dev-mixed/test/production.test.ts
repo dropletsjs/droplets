@@ -57,6 +57,7 @@ const DEV_MARKERS: (string | RegExp)[] = [
   "element-defined-by-other-build",
   "dev-strategy-param-invalid",
   "loose-child-removed",
+  "handlebars-data-promise",
   "registry-name-taken",
   "hydrate-attribute-invalid",
   "hydrate-false-on-script-droplet",

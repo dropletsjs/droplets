@@ -7,11 +7,12 @@
  * target.
  *
  * A template cannot wait: `mount` waits for a droplet's `data` (a promise
- * when mounting) before it renders, and when it rejects renders the error
- * page in its place, the renderer's error boundary.
+ * when mounting) and for every promise in it before it renders, and when
+ * one rejects renders the error page in its place, the renderer's error
+ * boundary.
  */
 import type { ClientRenderContext, ComponentModule, RenderProps } from "@dropletsjs/droplets";
-import { templateOf } from "./runtime.ts";
+import { awaitedData, templateOf } from "./runtime.ts";
 
 export type Instance = {
   target: HTMLElement;
@@ -46,7 +47,7 @@ type Settled = { module: ComponentModule; props: RenderProps; kind: ClientRender
 async function settled({ module, props, context }: SettledInput): Promise<Settled | null> {
   if (!("data" in props)) return { module, props, kind: context.kind };
   try {
-    return { module, props: { ...props, data: await props.data }, kind: context.kind };
+    return { module, props: { ...props, data: await awaitedData({ value: props.data }) }, kind: context.kind };
   } catch (error) {
     if (!context.error) throw error;
     try {
