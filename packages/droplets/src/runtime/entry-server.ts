@@ -27,6 +27,7 @@ import { parseHost } from "./host.ts";
 import { PropsError, prerenderKey, propsKey, validateProps } from "./props.ts";
 import { type EncodePayloadInput, encodePayload as encodeWithBuiltins } from "./payload-encode.server.ts";
 import type { Encoded } from "./payload-wire.ts";
+import { createRenderId } from "./render-id.ts";
 import { isRenderTimeout } from "./render-timeout.ts";
 import { requestInfo, withRequestInfo } from "./request-store.ts";
 import { matchRoute, type ApiMatch, type ApiRoute } from "./routes.ts";
@@ -98,11 +99,6 @@ type FindEntryInput = { name: string };
 
 function findEntry({ name }: FindEntryInput): DropletRegistryEntry | null {
   return registry.get(name) ?? null;
-}
-
-/** Short and unique enough per page; runtime-neutral (no `node:crypto`). */
-function createRenderId(): string {
-  return Math.random().toString(36).slice(2, 8);
 }
 
 type RenderWithInput = {

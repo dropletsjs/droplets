@@ -120,7 +120,7 @@ describe("vite build", () => {
     expect(render.html).toContain(`<a href="__$DROPLET_HOST_${render.nonce}$__/home">`);
     const fixed = JSON.parse(await readFile(resolve(outDir, `server/_prerendered/${index['{"page":5} https://fixed.test/docs']}`), "utf8"));
     expect(fixed.data).toEqual({ page: 5, building: true, hooked: true, home: "https://fixed.test/home" });
-    expect(render.renderId).toMatch(/^[a-z0-9]+$/);
+    expect(render.renderId).toMatch(/^[A-Za-z0-9_-]{16}$/);
     // Only droplets with prerender = true.
     expect(existsSync(resolve(outDir, "server/_prerendered/hello"))).toBe(false);
     // Server-only: nothing of it in the public client build, nor its directory's name.
@@ -495,7 +495,7 @@ describe("vite dev", () => {
     expect(html).toMatch(/<p class="oops" data-testid="error">\[hello\] Sorry, ref 42<\/p>/);
     // What the renderer returned as `head` sits before the markup, in the element.
     expect(html).toMatch(/data-droplet-entry><style>\.oops \{ color: crimson; \}<\/style><p class="oops"/);
-    expect(html).toMatch(/data-droplet-render="[a-z0-9]+"/);
+    expect(html).toMatch(/data-droplet-render="[A-Za-z0-9_-]{16}"/);
     expect(html).not.toContain("hunter2");
     // Inline: what left the server, before the handleError of +droplet.ts.
     const data = html.match(/data-droplet-payload="data">([^<]+)</)?.[1];

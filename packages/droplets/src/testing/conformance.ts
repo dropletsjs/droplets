@@ -371,7 +371,7 @@ export function rendererConformance({
         expect(html.startsWith(`<${element} data-droplet="hello" data-droplet-build="${manifest.__hash}"`)).toBe(true);
         // Where to load from comes from /index.js, never from the markup.
         expect(html).not.toContain("data-droplet-location");
-        expect(html).toMatch(/data-droplet-render="[a-z0-9]+"/);
+        expect(html).toMatch(/data-droplet-render="[A-Za-z0-9_-]{16}"/);
         expect(bare({ html })).toMatch(/<h1 data-testid="greeting">Hello Ana!<\/h1>/);
         // One empty marker, where the element puts the host's container, shown where the component renders its children.
         expect(html.match(/data-droplet-children/g)).toHaveLength(1);
