@@ -23,7 +23,7 @@ What ships is described by the guides at https://dropletsjs.dev; where the two d
 - A value outside the contract (a cycle, a function, a class with no
   transport, an unsettled promise, `undefined` in an array, `NaN`) is a render error
   naming its path (`payload-not-serializable`): `+error` for a load, `500`
-  for an action. This replaces the action's own plain-JSON check.
+  for an action.
 - Only the browser decodes, over a payload its own server sent: names reach
   a decoder through a `Map`, paths only through own keys and in-range
   indices. The server decodes nothing a request carries; the two ways a
@@ -48,7 +48,7 @@ What ships is described by the guides at https://dropletsjs.dev; where the two d
 - The server sends `+droplet.ts`'s `load` result in the fragment as
   `data-droplet-payload="data"`, and the element hands it to the component at
   hydrate without running `load` in the browser. Without `+droplet.ts`, the
-  `data` payload is the server data, as before.
+  `data` payload is the server data.
 - The element reads, in order: the `data` payload, then component; else the
   `server` payload (the server data, written only when the server did not run
   `load`: `ssr = false`, `?noSSR`, `rerunLoad`), then `load`, then component;
@@ -93,6 +93,12 @@ What ships is described by the guides at https://dropletsjs.dev; where the two d
   types say the awaited type. A Handlebars droplet whose data holds a promise
   warns once under `vite dev` and `vite build` (`handlebars-data-promise`);
   a production server says nothing.
+- On the server each engine reads such a promise its own way: Svelte's
+  `{#await}`, Solid's `<Suspense>` and Lit's `until` render their pending
+  branch; React's `use()`, Preact's `use()` in `<Suspense>`, Vue's async
+  setup and Handlebars render the value. At hydrate every one shows the
+  value, with no hydration mismatch. The renderer conformance kit checks
+  this on every renderer (`data-testid="awaited"`).
 
 ## Errors: one registry of codes, and `errorFormat` (built in 1.0.2, decided 2026-11-23)
 
@@ -339,8 +345,8 @@ What ships is described by the guides at https://dropletsjs.dev; where the two d
 ## `dev.strategy: "hmr"`: the framework's own HMR, never a reload (built 2026-11-11)
 
 The host's page is not ours, so a dev edit must never reload it. `hmr` is
-the new default; `remount`, `reload` and `manual` stay as they were, and
-`index.js?strategy=` takes `hmr` too.
+the default; `remount`, `reload` and `manual` are the others, and
+`index.js?strategy=` takes each of them.
 
 - **Classifying an edit.** The plugin's `hotUpdate` runs once per edit (the
   client environment, which Vite runs first) and sends one
@@ -381,10 +387,10 @@ the new default; `remount`, `reload` and `manual` stay as they were, and
   `alertdialog`, one without is a `status`. Each can be dismissed, at most
   three show, and a repeat replaces the earlier one by key (droplet and
   flags). Each also writes one console line. A `hooks.client.ts` edit is
-  such a notice too, instead of the old full reload.
+  such a notice too.
 - **Other strategies** keep working by dropping Vite's module updates for
   a held edit in `vite:beforeUpdate` (stylesheets aside). The element then
-  follows `droplets:update` as before.
+  follows `droplets:update`.
 - **Kept out of a build:** all of it lives in `runtime/dev-element.ts`. The
   entry installs it on the element's prototype with one
   `if (import.meta.env.DEV) installDevElement(…)`: it adds `update` (the
@@ -413,12 +419,11 @@ Two words, two things:
   droplet location" above: `x-droplet-location` and the forwarded headers
   against an allow-list, else the request's origin), the
   URL `/index.js` was loaded from in the browser, `droplet.url()` from
-  `$droplets/drop`. (`data-droplet-location` is gone since the tighten step:
-  markup never says where to load code from.)
+  `$droplets/drop`. Markup never says where to load code from.
 - **host**: where the droplet *renders*, the host page. `event.host: URL` on
   `RequestEvent` (so `handle` and `+server.ts` have it), `LoadEvent`,
-  `TransformEvent` and `DropletLoadEvent`. `url` left the droplet events
-  (`request.url` is the fragment's own URL; `RequestEvent.url` stays for
+  `TransformEvent` and `DropletLoadEvent`. The droplet events carry no
+  `url` (`request.url` is the fragment's own URL; `RequestEvent.url` is for
   `handle` and `+server.ts`).
 
 On the server `host` is taken the classic way, no trust list: the `host` of
@@ -432,7 +437,7 @@ the way the default is checked. In the browser the universal load gets the
 page (`window.location` without its hash), read once at mount (not reactive
 to SPA navigation). The browser never forwards the page's query string to
 `_data`: props travel in the body's context only (a POST never takes props
-from its query). The wire context carries `host` (it replaced `url`) and goes back
+from its query). The wire context carries `host` and goes back
 to the server as it came, so `_data` loads see the host the fragment was
 rendered for.
 
@@ -519,9 +524,7 @@ decides:
   droplet with `DropletActions` of `./$types`. In the browser it knows the
   render only synchronously: called as the component sets up
   (`useState(() => actionUrl())` in React and Hono JSX), or given
-  `{ droplet, props }`. Handlebars keeps `{{action "add"}}`.
-- Gone in step 4: the reserved `noJS` key (it was the PRG signal) and
-  `useAction()` with its mount-time switch to the URL without `noJS`.
+  `{ droplet, props }`. Handlebars has `{{action "add"}}`.
 
 ### With JavaScript: `enhanceDropletForm` (built in step 4)
 
@@ -598,13 +601,13 @@ several droplets' forms on one page each get theirs:
 - **CSRF** (built in step 1): an `Origin` check on form-content-type
   `POST`/`PUT`/`PATCH`/`DELETE` (they are simple requests, no preflight) to
   `/droplets/*` and `/api/*`, against a configurable `trustedOrigins` option
-  (plus `DROPLETS_TRUSTED_ORIGINS` at runtime since the tighten step);
+  (plus `DROPLETS_TRUSTED_ORIGINS` at runtime);
   the request's own origin and its location's are always allowed, anything else,
   or no `Origin`, answers `403`, as Kit's `csrf.checkOrigin`. An unsafe
   request with no content type is refused too when it has an untrusted
   `Origin`. The same list validates the redirect target after an action (no
   open redirect).
-- **Cookies** (built in step 1, tightened): SvelteKit-style `event.cookies`
+- **Cookies** (built in step 1): SvelteKit-style `event.cookies`
   (`get`, `getAll`, `set`, `delete`, `serialize`) on the event of `handle`,
   `+server.ts`, and actions when they come. `load` and `transform` read
   only (`ReadonlyCookies`; `set`/`delete` throw).
@@ -615,7 +618,7 @@ several droplets' forms on one page each get theirs:
   `x-droplet-props`, configurable; `413` (`431` for the header).
 - **The no-JS result**: the signed `__droplet_form_<droplet>_<build>` key
   above.
-- **No `noJS`, no `useAction()`; enhancement is opt-in**: above (step 4).
+- **Enhancement is opt-in**: above (step 4).
 
 ### From the shop design (gaps to cover)
 
@@ -699,8 +702,7 @@ must satisfy each rule below, and test it:
 - [x] **Content type.** (step 2; `text/plain` answers `415`) A JSON body with `?/name` answers `400`: actions
   take `FormData` only.
 - [x] **The request decides, not the URL.** (step 4) `accept:
-  application/json` gets JSON; `noJS` is gone. Step 5 may add
-  `Sec-Fetch-Mode: navigate` when it chooses PRG for the rest.
+  application/json` gets JSON; anything else is answered Post/Redirect/Get.
 - [x] **Cookies are set** (step 2) only in actions, `handle` or `+server.ts`; loads
   and `transform` keep `ReadonlyCookies`.
 - [x] **Docs for hosts:** cookies need same-origin (a proxy) or a host that
@@ -759,8 +761,8 @@ must satisfy each rule below, and test it:
   Unit tests: cross-origin, a `javascript:` `formaction`, a look-alike
   prefix, the slot and nested droplets.
 - [x] **Location poisoning of `actionUrl()`.** A negative test: an
-  untrusted location header never reaches an action URL (it is ignored
-  since tighten 2); a cacheable fragment with an action URL varies on the
+  untrusted location header never reaches an action URL (it is ignored);
+  a cacheable fragment with an action URL varies on the
   location headers.
   (Built in step 3: the conformance kit and `app.test.ts`, prerendered and
   live.)
@@ -769,12 +771,12 @@ must satisfy each rule below, and test it:
 
 1. Built: `trustedOrigins`, the `Origin` check, body size limits,
    `event.cookies`.
-   - Tighten (built): validated location header and `host` (http/https only),
-     `/index.js` as the browser's location (no `data-droplet-location`),
+   - Built with it: validated location header and `host` (http/https only),
+     `/index.js` as the browser's location,
      `private, no-store` fragments (`fragmentCacheControl`),
      `DROPLETS_TRUSTED_ORIGINS`, read-only cookies in loads, a generic
      production error, nonced prerender tokens, `Map`/`hasOwn` lookups.
-   - Tighten 3 (built): `setHeaders` in server loads (default stays
+   - Also built: `setHeaders` in server loads (default stays
      `private, no-store`), `Vary` on the host headers on every fragment and
      `_data` answer, GET `_data` documented as the public, cacheable read.
 2. Built: actions on the server: content-type dispatch, `default` and
@@ -782,9 +784,8 @@ must satisfy each rule below, and test it:
    `ActionData`. Actions get `setHeaders` too, with the load's rules (each
    header once, no `set-cookie`, none on an error answer). How it differs
    from the plan above:
-   - `noJS` was reserved (never a prop) and stripped in step 3; step 4
-     removed it. Until step 5 a native submit got the fragment, as any
-     request that does not accept JSON (now only without `DROPLETS_SECRET`).
+   - Without `DROPLETS_SECRET` a native submit gets the fragment, as any
+     request that does not accept JSON.
    - The answer is chosen by `Accept` alone: `application/json` gets
      `{ type, status, data? | location }`, anything else the fragment
      rendered again with `form` (or a `303` for a redirect). A JSON failure
@@ -798,46 +799,36 @@ must satisfy each rule below, and test it:
      object answers `500` (a bug in the droplet, not the request).
    - A relative `redirect()` resolves against `host`; for a plain form
      that is the page's origin (`Origin`), as no context comes with it.
-3. Built: `actionUrl()` with its location token, `useAction()` in each
-   renderer, `{{action}}` in Handlebars, `noJS` stripped before any event
-   is built. (Step 4 removed `noJS`, `useAction()` and the renderers'
-   providers below; the rest stands.) How it differs from the plan above:
-   - `useAction` comes from each renderer's `/form` subpath
+3. Built: `actionUrl()` with its location token and `{{action}}` in
+   Handlebars. How it differs from the plan above:
+   - A renderer's form helpers come from its `/form` subpath
      (`@dropletsjs/renderer-svelte/form`), not the package root:
      the root is the Vite plugin factory, which imports Node and Vite and
-     must not reach a component's bundle. Svelte's is a `.svelte.js` module
-     shipped as source (runes), compiled by the project's Svelte.
-   - It returns `{ url }` everywhere; in Svelte, Vue and Solid `url` is a
-     reactive getter, in React and Hono JSX a value of the render.
+     must not reach a component's bundle.
    - The props that are strings, numbers or booleans ride in the action URL
-     (`?/add&productId=p1&noJS`), reserved keys never: the action and the
+     (`?/add&productId=p1`), reserved keys never: the action and the
      render after it need them, and a form without JavaScript has no other
      way to send them. Other props do not travel; documented.
-   - `actionUrl(name?, { noJS?, droplet?, props? })`: `noJS: false` for the
-     URL without it, `droplet`/`props` outside a render (it throws without
+   - `actionUrl(name?, { droplet?, props? })`: `droplet`/`props` outside a render (it throws without
      them). In the browser it knows the render only while the renderer's
      `mount`/`hydrate` runs synchronously (a `globalThis` slot around the
-     call); on the server it reads the request store, which now also holds
+     call); on the server it reads the request store, which also holds
      the droplet rendering. A name that is not `[A-Za-z_][\w-]*` throws.
    - The location token is `__$DROPLET_LOCATION_<nonce>$__`, in every
-     build-time render (with a host or without), so every render now stores
+     build-time render (with a host or without), so every render stores
      its nonce; `$droplets/drop`'s `droplet.origin` reads it at build too,
-     which fixes prerendered renders holding the build's origin.
-   - Both render contexts gained `actionUrl`, the renderer's `useAction`
-     reads it from its engine's context (React, Solid and Hono context,
-     Vue `provide`, Svelte's root context `Map`, Handlebars' data frame).
-     `renderError` takes the droplet's props too, for an error page's forms.
-   - Renderer packages joined `SERVER_NO_EXTERNAL`: `/form` is bundled with
-     the renderer's server module it shares a context with.
-   - Solid's hydration keys gained a level (the provider is a component):
-     `<renderId>000` where it was `<renderId>00`, the same on both sides.
+     so a prerendered render never holds the build's origin.
+   - Both render contexts carry `actionUrl`. `renderError` takes the
+     droplet's props too, for an error page's forms.
+   - Renderer packages are in `SERVER_NO_EXTERNAL`: `/form` is bundled with
+     the renderer's server module.
    - The conformance kit's guestbook is prerendered, has a second form
-     (`leave`) and an `echo` action; `upgradesActions: false` is Handlebars'.
+     (`leave`) and an `echo` action.
      The hydration check collects `console.error`/`warn`, which the
      production builds of the engines print little of.
 4. Built: the enhance step, as above. `enhanceDropletForm` and the
-   wrappers, `data-droplet-enhance`, `droplets:action`, `DropletActions`;
-   `noJS` and `useAction()` removed. How it differs from the plan above:
+   wrappers, `data-droplet-enhance`, `droplets:action`, `DropletActions`.
+   How it differs from the plan above:
    - Opt-in per form, not the element's automatic interception: a form a
      droplet did not enhance posts natively.
    - The element's surface is two methods, `actionTarget()` and
@@ -846,22 +837,20 @@ must satisfy each rule below, and test it:
    - An update renders the component again: state it keeps for itself
      starts over. `onResult` can apply the result without it (the shop's
      cart does).
-   - In the browser `actionUrl()` still needs the render synchronously:
+   - In the browser `actionUrl()` needs the render synchronously:
      React and Hono JSX re-renders, Suspense retries and client-only mounts
      capture it with `useState`, or pass `{ droplet, props }`.
      `ClientRenderContext.rendering(fn)` lets a renderer run a deferred
      mount as part of the render (Svelte's `mountSettled`).
-   - Solid's hydration keys are `<renderId>00` again (no provider).
-   - The conformance kit: `enhance: "wrapper" | "attribute"` replaces
-     `upgradesActions`; a `plain` form checks that unenhanced forms post
+   - Solid's hydration keys are `<renderId>00`, the same on both sides.
+   - The conformance kit: `enhance: "wrapper" | "attribute"`; a `plain` form checks that unenhanced forms post
      natively.
 5. Built: no-JS Post/Redirect/Get with the signed `__droplet_form_*`
    result (`runtime/form-token.server.ts`, `runAction` in `runtime/app.ts`),
    the docs, the conformance kit's PRG checks, and the shop's product page
    (Handlebars) and login tested with JavaScript off
    (`examples/shop/test/server.test.ts`). How it differs from the plan above:
-   - The back target was the `Referer` only at first; the follow-up added
-     `__droplet_return` (below).
+   - The back target is the `Referer` or `__droplet_return` (below).
    - No usable target answers `400` (plain text) before the action runs,
      not a page of the droplet's own with a link back; a `redirect()` off
      the trusted origins answers `400` too, with or without the secret.
@@ -877,8 +866,8 @@ must satisfy each rule below, and test it:
      and the element waits for it before mounting a droplet without inline
      data when the page's URL has its key (added to a server-fetched
      context's `host`, which never has it).
-   - Without `DROPLETS_SECRET` (or under 32 bytes) the fragment answers as
-     before; the one-time warning comes with the first native post or
+   - Without `DROPLETS_SECRET` (or under 32 bytes) the fragment answers;
+     the one-time warning comes with the first native post or
      carried result, not at startup (the env is per request on Workers).
    - Not built: binding the result to a session cookie (parked above).
    - Follow-up, built: `actionUrl()` adds `__droplet_return=<origin +
