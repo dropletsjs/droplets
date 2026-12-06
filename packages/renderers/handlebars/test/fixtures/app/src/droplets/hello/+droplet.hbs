@@ -7,6 +7,7 @@ export hydrate = true
   <p data-testid="kinds">{{data.kinds}}</p>
   {{!-- A template cannot wait: the renderer hands it each promise's value. --}}
   <p data-testid="promised">{{data.later}} {{data.deep.list.[0]}}</p>
+  <p data-testid="awaited">{{data.later}}</p>
   <p data-testid="shout">{{upper data.who}}</p>
   <button data-testid="count">0</button>
   <div data-testid="children">{{{children}}}</div>

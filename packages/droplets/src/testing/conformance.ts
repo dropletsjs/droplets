@@ -53,7 +53,7 @@
  * src/hooks.ts                  export class Money { cents; currency; format() → `${(cents / 100).toFixed(2)} ${currency}` }
  *                               export const transport = { Money: { encode: (v) => v instanceof Money &&
  *                                 { cents, currency }, decode: (json) => new Money(json.cents, json.currency) } }
- *                               export function promised(...values): each value's `value` when it is a promise
+ * src/lib/promised.ts           export function promised(...values): each value's `value` when it is a promise
  *                                 with `status` "fulfilled", else "not a promise", joined with spaces
  * src/droplets/hello/
  *   +droplet.<ext>              ssr and hydrate (the defaults). Renders:
@@ -62,6 +62,8 @@
  *                                 <p data-testid="promised">{promised(data.later, data.deep.list[0])}</p>
  *                                   — read synchronously; a template that cannot call it renders
  *                                   {{data.later}} {{data.deep.list.[0]}}, the values its renderer awaited
+ *                                 <p data-testid="awaited">{data.later}</p>  — read with the framework's own construct
+ *                                   ({#await}, use(), <Suspense>, async setup, until…); "waiting" while it waits
  *                                 <button data-testid="count">{clicks}</button>  — starts at 0,
  *                                   +1 per click (only with `interactive`, the default)
  *                                 <div data-testid="children">{children}</div>
@@ -231,6 +233,10 @@ const KINDS = "alpha true shop.example 42 2026-01-02T03:04:05.000Z 12.50 EUR";
 
 /** What `hello` shows of its promise fields: each one's settled value, so each arrived as a promise. */
 const PROMISED = "soon deeper";
+
+/** What `hello` shows of `data.later` once its framework's own construct read it, and what it shows while that construct waits. */
+const AWAITED = "soon";
+const PENDING = "waiting";
 
 /** The children marker as the engines print it: `data-droplet-children` may get `=""`, the style may be normalized. */
 const MARKER = /<div data-droplet-children(?:="")? style="display:\s*contents;?"><\/div>/;
@@ -464,6 +470,16 @@ export function rendererConformance({
         expect(inline.settled).toEqual({ [`${key}:0`]: "soon", [`${key}:1`]: "deeper" });
         expect(inline.transported).toContainEqual([["data", "later"], "Promise"]);
         expect(inline.transported).toContainEqual([["data", "deep", "list", 0], "Promise"]);
+      });
+
+      it("renders a promise field its framework's own way: the value, or the pending text while it waits", async () => {
+        const html = await (await get({ path: "/droplets/hello?who=Ana" })).text();
+        // Its text: hono/jsx leaves a <template> placeholder next to its Suspense fallback.
+        const shown = bare({ html })
+          .match(/data-testid="awaited"[^>]*>([\s\S]*?)<\/p>/)?.[1]
+          ?.replace(/<[^>]*>/g, "")
+          .trim();
+        expect([AWAITED, PENDING], 'the fixture\'s hello renders no <p data-testid="awaited"> of data.later').toContain(shown);
       });
 
       it("carries the Money of src/hooks.ts through its transport, its JSON form listed under its name", async () => {
@@ -1329,6 +1345,32 @@ export function rendererConformance({
         const mounted = mount({ html: `<${element} data-droplet="hello" data-droplet-props='{"who":"Ana"}'></${element}>` });
         await until({ check: () => expect(promisedIn(mounted)).toBe(PROMISED) });
         expect(find({ root: mounted, selector: "[data-testid=error]" })).toBeNull();
+      });
+
+      it("shows a promise field its framework reads its own way at hydrate, logging nothing, after a refresh and when mounted", async () => {
+        const awaitedIn = (root: ParentNode) => find({ root, selector: "[data-testid=awaited]" });
+        const logged: unknown[][] = [];
+        const { error, warn } = console;
+        console.error = (...args: unknown[]) => void logged.push(args);
+        console.warn = (...args: unknown[]) => void logged.push(args);
+        try {
+          const el = mount({ html: await withChildren({ path: "/droplets/hello?who=Ana", kid: "kid-awaited" }) });
+          const rendered = awaitedIn(el);
+          if (interactive) await clickUntilLive({ el });
+          else await settle();
+          await until({ check: () => expect(awaitedIn(el)?.textContent?.trim()).toBe(AWAITED) });
+          if (adopts) expect(awaitedIn(el), 'hydration replaced the server\'s <p data-testid="awaited">').toBe(rendered);
+          await el.updateForm({ form: undefined });
+          await tick();
+          await until({ check: () => expect(awaitedIn(el)?.textContent?.trim()).toBe(AWAITED) });
+          const mounted = mount({ html: `<${element} data-droplet="hello" data-droplet-props='{"who":"Ana"}'></${element}>` });
+          await until({ check: () => expect(awaitedIn(mounted)?.textContent?.trim()).toBe(AWAITED) });
+          expect(find({ root: mounted, selector: "[data-testid=error]" })).toBeNull();
+          expect(logged).toEqual([]);
+        } finally {
+          console.error = error;
+          console.warn = warn;
+        }
       });
 
       it("shows the error page for a load that fails in the browser", async () => {

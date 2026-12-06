@@ -1,6 +1,6 @@
-import { createResource, createSignal } from "solid-js";
+import { createResource, createSignal, Suspense } from "solid-js";
 import type { DropletProps } from "@dropletsjs/renderer-solid";
-import { promised } from "../../hooks.ts";
+import { promised } from "../../lib/promised.ts";
 
 export const ssr = true;
 export const hydrate = true;
@@ -19,11 +19,18 @@ export default function Hello(props: DropletProps<Data>) {
     const data = props.data;
     return data === first && resource ? resource() : data instanceof Promise ? undefined : data;
   };
+  const [later] = createResource(
+    () => value()?.later,
+    (promise) => promise,
+  );
   return (
     <section>
       <h1 data-testid="greeting">{value()?.greeting}</h1>
       <p data-testid="kinds">{value()?.kinds}</p>
       <p data-testid="promised">{promised(value()?.later, value()?.deep.list[0])}</p>
+      <p data-testid="awaited">
+        <Suspense fallback="waiting">{later()}</Suspense>
+      </p>
       <button data-testid="count" onClick={() => setClicks(clicks() + 1)}>
         {clicks()}
       </button>
