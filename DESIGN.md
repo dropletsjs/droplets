@@ -42,9 +42,249 @@ What ships is described by the guides at https://dropletsjs.dev; where the two d
   built-in, refused at build and in dev with the chain. Under `vite dev` the
   server encodes the next request with an edit; the page reloads by
   `dev.strategy` (`droplets:hooks`).
-- The data/server payload split is built in 1.0.3: the `data` payload holds
-  `load`'s result, the `server` payload the server data when the server did
-  not run `load`; a fragment never carries both.
+
+### Where `load` runs: once, on the server (built in 1.0.3, decided 2026-11-19)
+
+- The server sends `+droplet.ts`'s `load` result in the fragment as
+  `data-droplet-payload="data"`, and the element hands it to the component at
+  hydrate without running `load` in the browser. Without `+droplet.ts`, the
+  `data` payload is the server data, as before.
+- The element reads, in order: the `data` payload, then component; else the
+  `server` payload (the server data, written only when the server did not run
+  `load`: `ssr = false`, `?noSSR`, `rerunLoad`), then `load`, then component;
+  else the context, `_data`, `load`, component. A fragment carries at most
+  one of the two data payloads; a prerendered render keeps both and each
+  request gets the one it needs.
+- `render: { rerunLoad: true }` in `droplets.config.ts` keeps `load` running
+  at hydrate, over the `server` payload; `false` is the default, any other
+  value fails the build.
+- `load` still runs in the browser on a refresh, on a client-only mount and
+  on the `_data` fallback. Not running it at hydrate is a breaking change,
+  stated in the 1.0.3 changeset.
+- Everything that goes into the HTML (the server data and `load`'s result)
+  follows the payload contract above. On the server `load` gets the server
+  data in memory; that data is still checked on every render.
+
+### Promises in a load's data (built in 1.0.4, decided 2026-12-02)
+
+- The generated types say a field holding a promise is `Promise<T>`, so the
+  component gets a promise. A load's promises in plain objects and arrays,
+  at any depth, are awaited in parallel and reach every consumer as promises
+  again, already fulfilled and marked `status: "fulfilled"`, `value`, which
+  React's `use()` reads synchronously: on the server, at hydrate, after a
+  `_data` refresh and on a client-only mount. A promise inside a `Map`, a
+  `Set` or a class instance is not walked, and is refused.
+- A rejection anywhere fails the whole load (`+error.*`); a promise still
+  open at `render.timeout` answers `504`. No per-field failure, no per-field
+  timeout. A promise in a `hydrate = false` droplet gets no special handling.
+- `Promise` is a built-in transport (the wire form above). In the browser:
+  parse, apply the transports (a promise marker becomes a registry promise),
+  resolve from `settled`, render.
+- The registry is `globalThis.__DROPLETS_JS__`, a name reserved for Droplets.
+  `/index.js` creates it and fills it from the JSON payload; the fragment
+  carries no executable script. One record per render, keyed
+  `<element-name>:<build-hash>:<droplet-id>:<render-id>`, its promises by
+  their full id; a payload reaches only its own element's promises. A render
+  id is 12 random bytes in base64url (16 characters). An array already at
+  that name is kept as its push queue. A prerendered fragment embedded twice
+  shares one record.
+- Handlebars has no async construct: its renderer hands the template the
+  value of every promise in `data`, on the server and at mount, and its
+  types say the awaited type. A Handlebars droplet whose data holds a promise
+  warns once under `vite dev` and `vite build` (`handlebars-data-promise`);
+  a production server says nothing.
+
+## Errors: one registry of codes, and `errorFormat` (built in 1.0.2, decided 2026-11-23)
+
+- Every framework message, error or warning, in `vite build`, `vite dev`,
+  the browser and the production server, comes from one registry: a code,
+  what happened, the fix, and a link to the code's generated page under
+  `/errors/<code>`. Thrown errors carry `error.code`.
+- `errorFormat` in `droplets.config.ts`: `"agent"` (the default), a block of
+  labelled lines a coding agent or a script reads, or `"human"`, one line.
+  Any other value fails the build.
+- The registry's export for the docs generator is internal and undocumented.
+  `create-droplets` keeps its own messages.
+
+## `render.timeout`: a deadline for a droplet's loads and render (built in 1.0.2, decided 2026-11-19)
+
+- `render: { timeout }` in `droplets.config.ts`, in milliseconds, `5000` by
+  default: a UI that waits longer is already harmful. An integer from `0` to
+  `2147483647`, or `Infinity` (no timeout signal at all:
+  `AbortSignal.timeout(Infinity)` throws, and Node fires a delay above
+  2^31-1 after 1 ms); anything else fails the build, naming the range.
+- `0` waits for no promise (settled ones pass), so a load that awaits real
+  I/O almost always lands on `+error`; documented.
+- The deadline covers the droplet's loads and render only, for the fragment
+  and `_data`: after `handle`, the props schema, an action, the form result
+  check and the prerendered lookup.
+- The runtime's own controller fires a branded `TimeoutError`
+  (`Symbol.for("droplets.render-timeout")`). The loads' `event.request` is a
+  copy carrying that signal, from `request.clone()` while the body is
+  unread, so `handle` after `resolve` and `transform` still read the
+  original's body.
+- Once the signal fired, whatever the load throws becomes `504`, error
+  `{ status: 504, message: "Gateway Timeout" }`: the fragment renders
+  `+error.*` with that status, `_data` answers `504 { error }`, which the
+  element takes like a `500`. `+droplet.server.ts`'s `handleError` is
+  skipped. A production server logs nothing; `vite dev` warns.
+- Renders prerendered by `vite build` get no deadline.
+- A behaviour change: loads over 5 s answer `504` unless `render.timeout` is
+  raised (the 1.0.2 changeset). Hosts accept a `504` like a `500` and wait
+  longer than the timeout.
+
+## Prerendered renders as static files (built in 1.0.2, decided 2026-11-12)
+
+- An entry may name a `file` (`{ props, file: "page-2" }`): lowercase
+  kebab-case, unique among the droplet's entries; a bad or repeated name
+  fails the build.
+- The render is written to `dist/client/assets/prerendered/<id>/<file>.html`
+  only when `location` and `host` are both set, so it holds no token;
+  otherwise no file is written and the build warns once. A render that fails
+  at build writes no file.
+- The files are served like the build's other files, never through
+  `handle`, with `fragmentCacheControl` and `Access-Control-Allow-Origin: *`;
+  on Cloudflare a rule in the generated `_headers` carries the headers and
+  Static Assets serve them without the Worker.
+- A CDN rule may map a query (`?page=2`) to the file; `_redirects` cannot
+  match a query, a zone rule can.
+
+## `no-transform` on fragments (built in 1.0.1, decided 2026-11-12)
+
+- Fragments and `_data` answers carry `Cache-Control: no-transform`: it is in
+  the default `fragmentCacheControl` and added to any other value, so a proxy
+  that rewrites HTML does not append scripts after the droplet element.
+
+## `/index.js`, `/env.js` and the build's files (built 2026-11-11)
+
+- `/index.js` is a static file of the build, `no-store`: the location
+  record, `import "./env.js"` (only when runtime public variables exist) and
+  a static import of the hashed entry. `vite dev` serves a dynamic one.
+- `/env.js` is a route holding only the declared runtime public values; it
+  reads nothing from the request. `public, max-age=600` by default;
+  `DROPLETS_ENV_MAX_AGE`, read per request, sets the seconds (`0` sends
+  `no-store`, an invalid value keeps the default, `vite dev` warns). A
+  reserved path.
+- `public/` is served at `/assets/public/*`, so a host's one `/assets/*`
+  proxy rule covers it. `publicCacheControl: string | false` in
+  `droplets.config.ts` (default `"no-cache"`, revalidated with `ETag` and
+  `304`) sets its `Cache-Control` on every adapter.
+- `handle` never runs for the build's files (`/assets/*`, public files
+  included, `/index.js`, `/index.css`, `/env.js`), as in SvelteKit.
+  Sensitive files belong behind signed URLs, not behind auth on assets.
+- Every URL a droplet emits for its own files (imported assets, `public/`,
+  CSS, JS) is on the droplet location, prefix included: on the server from
+  the request's location, in the browser from `import.meta.url`. Never a
+  root-relative `/assets/…` constant.
+- Cloudflare: no `run_worker_first`. The adapter generates
+  `dist/client/_headers`: its own block first (CORS `*` on the files), the
+  project's root `_headers` after it; a project rule that replaces a header
+  starts with `! Cache-Control`.
+
+## The environment variables, and logging (built 2026-11-12)
+
+- The framework reads exactly these: `DROPLETS_TRUSTED_ORIGINS` (per
+  request, added to `trustedOrigins`), `DROPLETS_SECRET`,
+  `DROPLETS_ENV_MAX_AGE`, `PORT` and `DEV_DROPLETS_LOG`. None for dev or
+  HMR: `dev.strategy` comes from the config, the dev tool or
+  `index.js?strategy=`.
+- `PORT` is read by the production server only; `vite dev` takes its port
+  from Vite's `server.port`, else `dev.server.port`.
+- The logger belongs to `vite dev` and `vite build` (`DEV_DROPLETS_LOG` sets
+  its level) and never reaches a production bundle. A production server logs
+  real errors only, with plain `console.error`. Every warning on the runtime
+  path (config warnings, an untrusted location header, a malformed
+  `x-droplet-props`) is behind `import.meta.env.DEV`. The logger is exported
+  from `@dropletsjs/droplets/vite` for adapters, undocumented.
+
+## Render flags, and what fails a build (built 2026-11-11)
+
+- `ssr`, `hydrate` and `prerender` live only in the droplet's component,
+  `+droplet.<ext>` (Handlebars in its own `+droplet.*` file). A flag
+  exported from `+droplet.ts` or `+droplet.server.ts` is ignored without a
+  word: those files are not read for flags.
+- The contract is tight, but the build fails only where it cannot produce a
+  correct output: server code reached from a client bundle, and another
+  framework's files or packages in a droplet, each refused with the import
+  chain; plus inputs it cannot do without, each with a message that names the
+  fix. An export the framework does not read is ignored.
+- A droplet may import another droplet's files of the same framework (`a`
+  renders `b/+droplet.svelte`); duplicated client code is the author's
+  choice.
+- The Handlebars flags comment is the framework's own syntax inside a
+  string, so a typo, a non-literal value or a flag line in another comment
+  fails the build: nothing else would signal it.
+- A script droplet (`+droplet.script.ts`) is client only, whatever it
+  exports: `ssr` false, hydrated at once, never prerendered; its default
+  export still gets `(data, el)`. Each exported flag warns once per file in
+  `vite build` and `vite dev` and is ignored, never fails the build. Other
+  exports are ignored silently, and so is a host's
+  `data-droplet-hydrate="false"`.
+- Load files are `.ts` or `.js`.
+
+## One vocabulary for markup (built 2026-11-12)
+
+- Every markup attribute the framework reads or writes is `data-droplet-*`,
+  `data-droplet` the id, so none clashes with another script's `data-*`.
+  Request headers are `x-droplet-*`, response headers `x-droplets-*`.
+
+## Redirects: one bound for every answer (built 2026-11-12)
+
+- Every redirect a droplet answers (an action, a load, `transform`, `handle`,
+  a `+server.ts` route), for a JSON answer as for an HTML one, passes the
+  action's bound: an absolute target on the request's own origin, the
+  location's, a `trustedOrigins` entry or `host`; else `400`. `"*"` never
+  counts.
+- A `host` that `handle` sets on the event stays unbounded: it is the
+  owner's code.
+
+## `hydrate = false`: plain HTML (built 2026-11-12)
+
+- A `hydrate = false` fragment carries no context payload (no
+  `<script data-droplet-payload="context">`, no context attribute): plain
+  HTML only.
+- An enhanced form's re-render in such a droplet takes props and page from
+  the form's action URL (props in the query, `__droplet_return`), the same
+  source as the post without JavaScript. The dev remount gets what it needs
+  from a dev-only source.
+
+## Form results (built 2026-11-19)
+
+- A result carried back without JavaScript that does not match (another
+  build, a missing action, a bad signature) is dropped, and the droplet
+  renders without `form`; `vite dev` warns (`form-result-dropped`), a
+  production server says nothing.
+- A result carries only what the action returns; the submitted fields are
+  never added (the URL is signed, not encrypted). The docs show
+  `fail(400, { email: data.get("email"), missing: true })`, never the
+  password.
+- The docs recommend `redirect()` for a success that matters (login,
+  payment, a cart that renders updated) and `return` / `fail()` only for a
+  result shown on the same page.
+- `form` is a component prop; `LoadEvent` has no `form`.
+- After an action the loads run again, with or without JavaScript. Without
+  it, the redirect renders the page anew (the server keeps no state). With
+  it, after every enhanced answer that is not a `redirect()`, success and
+  `fail()` alike, a hydrated droplet refreshes through `_data`: the load
+  stays the one source of state.
+
+## Releases (decided 2026-11-12)
+
+- The first release is `1.0.0`. The public packages version together as one
+  fixed changeset group, with no pre mode; a user-facing change carries a
+  changeset.
+- Examples are standalone: nothing in the repository depends on them, they
+  are not part of the workspace, and they declare the published ranges
+  (`@dropletsjs/*` at `^<version>`, tools at the catalog's ranges), checked
+  by a test.
+
+## Host examples (decided 2026-11-15)
+
+- Host examples show that Droplets integrates with any stack: breadth is the
+  message, sameness the proof. A host goes in when it is the best-known in
+  its language.
+- Folders stay flat (`examples/hosts/<name>`); the docs group hosts by
+  language, fed by one manifest, `examples/hosts/hosts.json`.
 
 ## The droplet location: `x-droplet-location` and the forwarded headers (built 2026-11-11)
 
@@ -89,6 +329,12 @@ What ships is described by the guides at https://dropletsjs.dev; where the two d
   (`runtime/host-tokens.ts`) is not bundled. It reaches the app only through
   `virtual:droplets-config`, as an internal option.
 - `vite dev` ignores both and computes them per request.
+- With `location` set, `vite preview` and `wrangler dev` serve URLs the
+  server writes on the real location.
+- With `host` set, a form posted without JavaScript from a prerendered
+  render returns to the page the render was made for: the path is filled in
+  per request, the query is not. Documented: don't prerender that droplet,
+  or name the page in the entry.
 
 ## `dev.strategy: "hmr"`: the framework's own HMR, never a reload (built 2026-11-11)
 
