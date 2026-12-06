@@ -48,10 +48,7 @@ import { handlebarsPlugin, type HandlebarsRendererOptions } from "./plugin.ts";
 
 export type { HandlebarsRendererOptions, PrecompileOptions } from "./plugin.ts";
 
-/**
- * `T` as a template sees it: each promise in its plain objects and arrays,
- * at any depth, as the value it fulfilled with.
- */
+/** `T` with every promise in its plain objects and arrays, at any depth, as its value: a template cannot wait. */
 export type AwaitedData<T> =
   T extends PromiseLike<infer V>
     ? AwaitedData<V>
@@ -68,7 +65,7 @@ export type AwaitedData<T> =
 /** The context of `+droplet.hbs`: `{{data.…}}`, its promises as their values, and `{{form.…}}` after a form action. */
 export type DropletContext<Data = unknown, Form = unknown> = { data: AwaitedData<Data>; form?: Form };
 
-/** What `./$types` types a Handlebars droplet's props with: `data`'s promises as their values. */
+/** What `./$types` types a Handlebars droplet's props with. */
 export type DropletProps<Data = unknown, Form = unknown> = DropletContext<Data, Form> & { children?: unknown };
 
 /** What `./$types` types a Handlebars error page's props with. */

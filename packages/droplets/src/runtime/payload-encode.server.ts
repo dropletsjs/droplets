@@ -1,8 +1,7 @@
 /**
  * The server side of the payload contract: what a droplet sends the browser
  * (its server data, an action's result) is plain JSON plus the values a
- * transport carries (`Date`, `Map`, `Set`, `URL`, `BigInt`, the promises
- * `settle()` settled, nested), checked
+ * transport carries (`Date`, `Map`, `Set`, `URL`, `BigInt`, settled promises, nested), checked
  * on every render and encoded to its wire form (`payload-wire.ts`). The
  * server never decodes: what a request carries stays plain data.
  *
@@ -108,15 +107,13 @@ export type EncodePayloadInput = {
  * values are, inner ones first. Throws `PayloadContractError` naming the
  * path for anything the contract refuses: a cycle (shared references are
  * copied, not refused), a function or a symbol, a class instance no
- * transport takes, a promise `settle()` did not settle (a settled one goes
- * as its id, its value in `settled`), `undefined` or a hole in an array, a
+ * transport takes, a promise `settle()` did not settle, `undefined` or a hole in an array, a
  * non-finite number or an invalid `Date`, an own `toJSON`, nesting past 64
  * levels. An `undefined` property and an own `__proto__` key are left out;
  * `-0` becomes `0`.
  */
 export function encodePayload({ value, what, droplet, transports = [] }: EncodePayloadInput): Encoded {
-  // A promise's value is encoded apart, with its own path and table; `outer`
-  // is where it sits, for the error message.
+  // `outer` is only for the error message: a promise's value is encoded with its own path and table.
   let transported: TransportedEntry[] = [];
   let path: PathSegment[] = [];
   let outer: PathSegment[] = [];
@@ -131,7 +128,6 @@ export function encodePayload({ value, what, droplet, transports = [] }: EncodeP
     const id = promiseIdOf(object);
     if (id === undefined) return refuse("a promise settled without its render's id");
     transported.push([[...path], "Promise"]);
-    // The same promise met again: one value under its id.
     if (named.has(id)) return { [PROMISE_MARKER]: id };
     named.add(id);
     const saved = { transported, path, outer };
@@ -236,9 +232,8 @@ export type WireEnvelopeInput = {
 
 /**
  * The envelope as it goes out: `fields`, each part's tree under its key,
- * `transported` when any part has a transported value, and `settled` with
- * `render` (the render id its promises' ids carry) when one has a promise.
- * Without one, exactly what plain JSON would be.
+ * `transported` when any part has a transported value, `settled` and
+ * `render` when one has a promise. Without them, exactly what plain JSON would be.
  */
 export function wireEnvelope({ fields = {}, parts }: WireEnvelopeInput): Record<string, unknown> {
   const envelope: Record<string, unknown> = { ...fields };
@@ -252,7 +247,7 @@ export function wireEnvelope({ fields = {}, parts }: WireEnvelopeInput): Record<
   }
   for (const [key, part] of Object.entries(parts)) {
     if (!part?.settled) continue;
-    // Only a load's data is settled, and one envelope carries one render's promises.
+    // One envelope carries one render's promises.
     if (settled) throw dropletsError({ message: PAYLOAD_PROMISES_MIXED, params: { key } });
     settled = {};
     for (const { id, value, transported: table } of part.settled) {

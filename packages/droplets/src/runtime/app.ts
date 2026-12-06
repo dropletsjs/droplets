@@ -995,7 +995,6 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
   const renderTimeout = options.building ? Number.POSITIVE_INFINITY : (options.render?.timeout ?? DEFAULTS.render.timeout);
   const encode = options.encodePayload ?? encodeBuiltins;
   const rerunLoad = options.render?.rerunLoad ?? DEFAULTS.render.rerunLoad;
-  // What a render's promise ids name, as the fragment is written.
   const promiseIds = { element, build: options.buildHash ?? "" };
 
   type WireOfInput = { ctx: DropletContext; payload: { data: unknown; wire?: Encoded | undefined } };

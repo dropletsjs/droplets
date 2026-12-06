@@ -76,7 +76,6 @@ export const BUILTIN_DECODERS: ReadonlyMap<string, PayloadDecoder> = new Map<str
 
 type PromiseIdInput = { value: unknown; key: string };
 
-/** `value` when it is a promise id of the record `key`: the key, `:`, and a decimal number. */
 function promiseId({ value, key }: PromiseIdInput): string {
   if (typeof value !== "string") return fail("a promise id that is not a string");
   if (!value.startsWith(`${key}:`)) return fail("a promise id of another element or render");
@@ -85,7 +84,6 @@ function promiseId({ value, key }: PromiseIdInput): string {
 
 type MarkerIdInput = { json: unknown; key: string };
 
-/** The id of a promise's place: exactly `{ "$$DROPLET_JS_PROMISE$$": "<id>" }`, nothing else. */
 function markerId({ json, key }: MarkerIdInput): string {
   if (!isObject(json) || Object.getPrototypeOf(json) !== Object.prototype) return fail("a promise marker that is not an object");
   const keys = Object.keys(json);
@@ -98,19 +96,10 @@ export type PayloadRecordKeyInput = {
   element: string;
   build: string;
   droplet: string;
-  /** The render id of the fragment's markup (`data-droplet-render`), which the payload's must equal. */
   render?: string | undefined;
-  /** For a payload without promises, which names no render. */
   fresh: () => string;
 };
 
-/**
- * The record key a payload's promises belong to: this element's tag name,
- * build and droplet with the render the payload names (`render`), which must
- * be the markup's own when it has one. A payload without `render` gets a
- * fresh one. Throws `PayloadDecodeError` for a `render` that is no render
- * id, or another than the markup's.
- */
 export function payloadRecordKey({ envelope, element, build, droplet, render, fresh }: PayloadRecordKeyInput): string {
   if (!Object.hasOwn(envelope, RENDER_KEY)) return recordKey({ element, build, droplet, render: fresh() });
   const named = envelope[RENDER_KEY];
@@ -148,23 +137,18 @@ export type DecodePayloadInput = {
   envelope: Record<string, unknown>;
   /** By name; a name the payload carries reaches a decoder only through this `Map`. */
   decoders?: ReadonlyMap<string, PayloadDecoder>;
-  /** The registry record its promises are entries of; without one, a payload with a promise is unreadable. */
+  /** Without it, a payload with a promise is unreadable. */
   key?: string | undefined;
 };
 
 /**
  * The envelope with every value its `transported` table lists decoded in
- * place, in the table's order (inner values first), over `data`, `server`,
- * `form` and the promises' values under `settled` alike; each promise's
- * marker becomes the entry of record `key`, which its value under
- * `settled` then resolves through `settlePromise`. Both keys are taken off.
- * The envelope comes as `JSON.parse` made it and is changed. Throws
+ * place, in the table's order (inner values first), and the table taken
+ * off (`settled` and `render` too). The envelope comes as `JSON.parse` made it and is changed. Throws
  * `PayloadDecodeError` for a table that is not a list of `[path, name]`, a
  * path that leaves the payload's own keys and indices, a name no decoder
- * has, a value its decoder refuses, a promise marker that is not exactly
- * `{ "$$DROPLET_JS_PROMISE$$": "<id>" }`, an id that is not `key`, `:` and a
- * number, or a promise without its value under `settled` (or the other way
- * round): the payload is then unreadable. `render` is taken off too.
+ * has, a value its decoder refuses, or a promise marker, id or `settled`
+ * value that does not match: the payload is then unreadable.
  */
 export function decodePayload({ envelope, decoders = BUILTIN_DECODERS, key }: DecodePayloadInput): Record<string, unknown> {
   const hasTable = Object.hasOwn(envelope, TRANSPORTED_KEY);
@@ -182,7 +166,6 @@ export function decodePayload({ envelope, decoders = BUILTIN_DECODERS, key }: De
     key === undefined
       ? decoders
       : new Map(decoders).set("Promise", (json) => {
-          // The same promise in two places is one id: one promise in both.
           const id = markerId({ json, key });
           places.add(id);
           return deferred({ key, id }).promise;
@@ -207,11 +190,6 @@ export function decodePayload({ envelope, decoders = BUILTIN_DECODERS, key }: De
 
 export type SettlePromiseInput = { key: string; id: string; value: unknown };
 
-/**
- * Resolves the entry `id` of record `key` with `value`, already decoded:
- * what a payload's `settled` values go through, and what `/stream`'s later
- * lines will.
- */
 export function settlePromise({ key, id, value }: SettlePromiseInput): void {
   deferred({ key, id }).resolve(value);
 }

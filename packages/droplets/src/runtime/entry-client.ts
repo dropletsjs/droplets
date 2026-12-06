@@ -413,7 +413,6 @@ export class DjsDropletElement extends HTMLElement {
    * reuses the answer, or waits for it, instead of asking again.
    */
   _dataRequest: { key: string; promise: Promise<Payload> } | null = null;
-  /** The key of the registry record this element's latest read decoded into. */
   #record: string | undefined;
   /** The host's `[data-droplet-slot]` container, once connect found it. */
   #container: HTMLElement | null = null;
@@ -559,13 +558,7 @@ export class DjsDropletElement extends HTMLElement {
     return this.#decode({ envelope: structuredClone(envelope) });
   }
 
-  /**
-   * `envelope` decoded into the registry record of the render it names
-   * (`render`, which the fragment's markup id must equal when given), with
-   * this element's tag name, build and droplet: a payload reaches no other
-   * element's promises. The record is held for this element in place of
-   * the one before.
-   */
+  // Keyed by this element's own tag name, build and droplet: a payload reaches no other element's promises.
   #decode({ envelope, render }: DecodeOfInput): Record<string, unknown> {
     const key = payloadRecordKey({
       envelope,
@@ -1659,7 +1652,6 @@ if (import.meta.env.DEV) {
   });
 }
 
-// The page's registry of payload promises, before any element reads a payload.
 const { replaced } = installRegistry();
 if (import.meta.env.DEV && replaced) console.warn(formatMessage({ message: REGISTRY_NAME_TAKEN }));
 

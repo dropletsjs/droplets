@@ -675,7 +675,6 @@ describe("<djs-droplet>", () => {
     const data = fake.default.mock.calls[0]?.[1] as { title: string; comments: Promise<unknown> & { status?: string; value?: unknown } };
     expect(data).not.toBeInstanceOf(Promise);
     expect(data.title).toBe("Hi");
-    // Still a promise, settled: read at once, as the server rendered it.
     expect(data.comments).toBeInstanceOf(Promise);
     expect(data.comments.status).toBe("fulfilled");
     expect(data.comments.value).toEqual(["a"]);

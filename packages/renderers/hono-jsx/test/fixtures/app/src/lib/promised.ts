@@ -1,4 +1,3 @@
-/** What a component shows of promise fields: each one's settled value, read synchronously, or "not a promise". */
 export function promised(...values: unknown[]): string {
   return values
     .map((value) => {

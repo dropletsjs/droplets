@@ -545,7 +545,6 @@ describe("vite dev", () => {
   });
 
   it("renders nothing for a failing droplet without an error page", async () => {
-    // The load's promise field is settled before the render, and travels as a Promise named for its render.
     const wire = (prefix: string, render: string) => {
       const id = `${prefix}:${render}:0`;
       return { data: { ok: { $$DROPLET_JS_PROMISE$$: id } }, transported: [[["data", "ok"], "Promise"]], settled: { [id]: true }, render };
@@ -564,7 +563,6 @@ describe("vite dev", () => {
         body: "{}",
       })
     ).json()) as { render: string };
-    // `_data` is a payload of its own: a render id of its own, named in the answer.
     expect(answer.render).toMatch(/^[A-Za-z0-9_-]{16}$/);
     expect(answer.render).not.toBe(render);
     expect(answer).toEqual(wire(prefix, answer.render));

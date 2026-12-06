@@ -118,7 +118,6 @@ type RenderWithInput = {
   kind: ComponentKind;
   /** The droplet's own props, for its `actionUrl()`; `props` is what the component renders with. */
   dropletProps: Record<string, unknown>;
-  /** The render's id when its loads named their promises with it; else a fresh one. */
   renderId?: string | undefined;
 };
 
@@ -269,7 +268,6 @@ export async function transformDroplet(name: string, event: TransformEvent): Pro
 
 type TimeoutLeverInput = { signal: AbortSignal };
 
-/** Rejects with the deadline's reason once `render.timeout` passed: what a load's promises race. */
 function timeoutLever({ signal }: TimeoutLeverInput): Promise<never> {
   const lever = whenTimedOut({ signal }).then((): never => {
     throw signal.reason;
@@ -279,11 +277,6 @@ function timeoutLever({ signal }: TimeoutLeverInput): Promise<never> {
   return lever;
 }
 
-/**
- * Runs the load of `+droplet.server.ts`, settled: its promises, at any
- * depth, settled and kept as promises. The result is what gets inlined for
- * the client.
- */
 type RunServerLoadInput = { name: string; event: LoadEvent; stamp: PromiseStamp | undefined };
 
 async function runServerLoad({ name, event, stamp }: RunServerLoadInput): Promise<unknown> {
@@ -296,12 +289,10 @@ async function runServerLoad({ name, event, stamp }: RunServerLoadInput): Promis
   });
 }
 
-/** The element and build a render's promise ids name, as `app.ts` serves them. */
 export type PromiseIds = { element: string; build: string };
 
 type StampOfInput = { ids: PromiseIds | undefined; droplet: string; render: string };
 
-/** The naming of a render's promises: `<element>:<build>:<droplet>:<render>:<n>`. */
 function stampOf({ ids, droplet, render }: StampOfInput): PromiseStamp | undefined {
   return ids ? createStamp({ prefix: recordKey({ element: ids.element, build: ids.build, droplet, render }) }) : undefined;
 }
@@ -342,7 +333,7 @@ async function serverFailure({ name, error }: ServerFailureInput): Promise<Serve
  */
 export async function loadDropletData(name: string, event: LoadEvent, options: { ids?: PromiseIds } = {}): Promise<DropletPayload> {
   try {
-    // A payload of its own: its promises are a render of their own.
+    // `_data` is a payload of its own: its promises get a render id of their own.
     const data = await runServerLoad({ name, event, stamp: stampOf({ ids: options.ids, droplet: name, render: createRenderId() }) });
     const wire = encodePayload({ value: data, what: "server data", droplet: name });
     return { data, wire, ...((await hasUniversalLoad({ name })) ? {} : { hasLoad: false }) };
@@ -443,7 +434,6 @@ export async function renderDroplet(name: string, event: LoadEvent, options: Ren
   const module = await entry.component();
 
   let serverData: unknown;
-  // Before the loads: their promises are named with it.
   const renderId = createRenderId();
   const stamp = stampOf({ ids: options.ids, droplet: name, render: renderId });
   try {

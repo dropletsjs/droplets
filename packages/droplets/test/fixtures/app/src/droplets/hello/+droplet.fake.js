@@ -17,7 +17,7 @@ export default ({ data, children }) =>
   `<button data-testid="count">0</button>` +
   `<div data-testid="children">${children()}</div></section>`;
 
-/** Browser behaviour: the button counts its clicks, and `awaited` shows `data.later` once it settles. */
+/** Browser behaviour: the button counts its clicks. */
 export function attach(target, { data }) {
   data.later.then((later) => {
     const awaited = target.querySelector("[data-testid=awaited]");

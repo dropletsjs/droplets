@@ -108,21 +108,10 @@ export function checkLoadResult(droplet: string, file: string, value: unknown): 
 
 export type SettleInput = {
   value: unknown;
-  /**
-   * Rejects to stop waiting: every promise races it. On the server, the
-   * render's deadline; none in the browser and the prerender.
-   */
   lever?: Promise<never> | undefined;
-  /** On the server: what names each promise of one render. */
   stamp?: PromiseStamp | undefined;
 };
 
-/**
- * One render's promise naming: each promise `settle()` meets gets
- * `<prefix>:<n>`, `prefix` the render's record key, `n` counted from 0
- * across every `settle()` of the render; the same promise met again keeps
- * its id.
- */
 export type PromiseStamp = { prefix: string; next: number; seen: WeakMap<object, Promise<{ value: unknown }>> };
 
 export type CreateStampInput = { prefix: string };
@@ -131,19 +120,7 @@ export function createStamp({ prefix }: CreateStampInput): PromiseStamp {
   return { prefix, next: 0, seen: new WeakMap() };
 }
 
-/**
- * A load's result with its promises settled, at any depth of plain objects
- * and arrays (class instances, `Map` and `Set` are not walked, as the
- * encoder does not walk them for promises), in parallel. Each promise stays
- * a promise in the result: one of our own, raced against `lever`, fulfilled
- * with its value settled the same way and marked (`status`, `value`), so a
- * component reads it at once, on the server and at hydrate alike. A
- * rejection anywhere rejects the whole, as a load that threw. The value is
- * returned as it is when it holds no promise; otherwise the plain objects
- * and arrays on the way to one are copies. Own enumerable string keys
- * only; a value is a promise when it has a `then`; promises this function
- * (or the browser's decoder) marked are kept as they are.
- */
+// Promises stay promises, marked `status`/`value`, so a component reads them synchronously at SSR and at hydrate alike.
 export async function settle({ value, lever, stamp }: SettleInput): Promise<unknown> {
   const resolved: unknown = await value;
   if (!hasPromise({ node: resolved, depth: 0, ancestors: new Set() })) return resolved;
@@ -160,7 +137,7 @@ function isPromiseLike({ value }: IsPromiseLikeInput): boolean {
   );
 }
 
-/** The own keys `settle` walks of `node`, or `null` when it is no plain object or array, too deep or a cycle (the encoder refuses those). */
+// Stops where the encoder refuses anyway: too deep, or a cycle.
 function walkedKeys({ node, depth, ancestors }: Walk): Array<string | number> | null {
   if (typeof node !== "object" || node === null || depth > MAX_PAYLOAD_DEPTH || ancestors.has(node)) return null;
   const proto: unknown = Object.getPrototypeOf(node);
@@ -192,9 +169,7 @@ function settleNode({ node, lever, stamp, depth, ancestors }: SettleNodeInput): 
   if (isPromiseLike({ value: node })) {
     const known = stamp?.seen.get(node as object);
     if (known) return known;
-    // Named as it is met, so the numbering follows the walk.
     const id = stamp ? `${stamp.prefix}:${stamp.next++}` : undefined;
-    // Our own promise: what `/stream` will settle later instead of awaiting.
     const ours = Promise.race(lever ? [node as PromiseLike<unknown>, lever] : [node as PromiseLike<unknown>])
       .then((resolved) => settleNode({ node: resolved, lever, stamp, depth: depth + 1, ancestors }))
       .then((settled) => settled.value);
