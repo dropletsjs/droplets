@@ -1,6 +1,6 @@
 import { use, useState } from "react";
 import type { DropletProps } from "@dropletsjs/renderer-react";
-import { promised } from "../../hooks.ts";
+import { promised } from "../../lib/promised.ts";
 
 export const ssr = true;
 export const hydrate = true;
@@ -17,6 +17,7 @@ export default function Hello({ data, children }: DropletProps<Data>) {
       <h1 data-testid="greeting">{greeting}</h1>
       <p data-testid="kinds">{kinds}</p>
       <p data-testid="promised">{promised(later, deep.list[0])}</p>
+      <p data-testid="awaited">{use(later)}</p>
       <button data-testid="count" onClick={() => setClicks((n) => n + 1)}>
         {clicks}
       </button>
