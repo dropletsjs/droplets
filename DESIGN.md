@@ -94,8 +94,8 @@ What ships is described by the guides at https://dropletsjs.dev; where the two d
   warns once under `vite dev` and `vite build` (`handlebars-data-promise`);
   a production server says nothing.
 - On the server each engine reads such a promise its own way: Svelte's
-  `{#await}`, Solid's `<Suspense>` and Lit's `until` render their pending
-  branch; React's `use()`, Preact's `use()` in `<Suspense>`, Vue's async
+  `{#await}`, Solid's `<Suspense>`, Lit's `until` and hono/jsx's `use()` in
+  `<Suspense>` render their pending branch; React's `use()`, Preact's `use()` in `<Suspense>`, Vue's async
   setup and Handlebars render the value. At hydrate every one shows the
   value, with no hydration mismatch. The renderer conformance kit checks
   this on every renderer (`data-testid="awaited"`).
