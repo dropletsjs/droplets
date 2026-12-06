@@ -231,10 +231,8 @@ function tick(): Promise<unknown> {
 /** What `hello`'s `+droplet.ts` makes of the transported values: what each engine renders as `kinds`. */
 const KINDS = "alpha true shop.example 42 2026-01-02T03:04:05.000Z 12.50 EUR";
 
-/** What `hello` shows of its promise fields: each one's settled value, so each arrived as a promise. */
 const PROMISED = "soon deeper";
 
-/** What `hello` shows of `data.later` once its framework's own construct read it, and what it shows while that construct waits. */
 const AWAITED = "soon";
 const PENDING = "waiting";
 
@@ -412,7 +410,6 @@ export function rendererConformance({
 
       type OfHtml = { html: string };
       const renderOf = ({ html }: OfHtml): string => html.match(/data-droplet-render="([^"]+)"/)?.[1] ?? "";
-      // A promise's id: `<element>:<build>:<droplet>:<render>:<n>`, as the fragment names them.
       const promiseKey = ({ html, render }: OfHtml & { render: string }): string =>
         `${element}:${html.match(/data-droplet-build="([^"]*)"/)?.[1] ?? ""}:hello:${render}`;
 
@@ -446,7 +443,6 @@ export function rendererConformance({
         expect(inline).toMatchObject({ ...promised(promiseKey({ html, render: inline.render ?? "" })), transported });
         const data = await post({ path: "/droplets/hello/_data", body: { props: { who: "Ana" } } });
         const answer = (await data.json()) as { render?: string };
-        // `_data` is a payload of its own, under a render id of its own that the answer names.
         expect(answer.render).toMatch(/^[A-Za-z0-9_-]{16}$/);
         expect(answer.render).not.toBe(inline.render);
         expect(answer).toMatchObject({ ...promised(promiseKey({ html, render: answer.render ?? "" })), transported });
@@ -1338,7 +1334,6 @@ export function rendererConformance({
         else await settle();
         expect(promisedIn(el)).toBe(PROMISED);
         expect(find({ root: el, selector: "[data-testid=error]" })).toBeNull();
-        // Through `_data`: the server load's promises come settled, and `load` runs in the browser.
         await el.updateForm({ form: undefined });
         await tick();
         await until({ check: () => expect(promisedIn(el)).toBe(PROMISED) });

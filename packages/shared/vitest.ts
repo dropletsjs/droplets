@@ -10,11 +10,7 @@ import type { ViteUserConfig } from "vitest/config";
 
 export type UnrenderedInput = { html: string };
 
-/**
- * A fragment with its render id taken out, so two renders of one request
- * compare equal: the id is in its `data-droplet-render` and in the promise
- * ids of its base64 data payload.
- */
+/** Two renders of one request differ only by render id (`data-droplet-render`, the payload's promise ids): this takes it out. */
 export function unrendered({ html }: UnrenderedInput): string {
   const render = / data-droplet-render="([^"]+)"/.exec(html)?.[1];
   if (!render) return html;

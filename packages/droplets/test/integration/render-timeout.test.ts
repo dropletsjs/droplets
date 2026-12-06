@@ -169,7 +169,6 @@ describe("render.timeout in a build", () => {
       renderId: string;
     };
     expect(render.html).toContain("<p>prerendered 1500</p>");
-    // Named for the stored render: its id is the one the fragment carries.
     const id = (render.data as { ms: { $$DROPLET_JS_PROMISE$$: string } }).ms.$$DROPLET_JS_PROMISE$$;
     expect(id).toMatch(new RegExp(`^[a-z][a-z0-9-]*:[^:]+:field-prerender:${render.renderId}:0$`));
     expect(render.transported).toEqual([[["ms"], "Promise"]]);

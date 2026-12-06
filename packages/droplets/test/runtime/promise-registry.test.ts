@@ -14,7 +14,6 @@ const marker = (n: number | string) => ({ $$DROPLET_JS_PROMISE$$: `${KEY}:${n}` 
 
 type WireInput = { value: unknown; key?: string };
 
-/** What the browser gets of server data: settled with the render's ids, encoded, through JSON. */
 async function wire({ value, key = KEY }: WireInput): Promise<Record<string, unknown>> {
   const data = encodePayload({ value: await settle({ value, stamp: createStamp({ prefix: key }) }), what: "server data" });
   return JSON.parse(JSON.stringify(wireEnvelope({ parts: { data } }))) as Record<string, unknown>;
@@ -51,7 +50,6 @@ describe("the Promise transport, end to end", () => {
     expect(isSettledPromise(data["later"])).toBe(true);
     expect(envelope).not.toHaveProperty("settled");
     expect(envelope).not.toHaveProperty("render");
-    // `settle` in the browser keeps what the decoder made.
     expect(await settle({ value: data })).toBe(data);
   });
 

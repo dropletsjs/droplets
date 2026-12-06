@@ -62,17 +62,12 @@ export function templateOf({ module, where }: TemplateOfInput): Template {
   return template as Template;
 }
 
-/** As deep as the payload goes; past it, a value is handed on as it is. */
+/** The payload's own depth limit. */
 const MAX_DEPTH = 64;
 
 type AwaitedDataInput = { value: unknown; depth?: number };
 
-/**
- * `value` with every promise in its plain objects and arrays replaced by
- * what it fulfilled with, at any depth: a template cannot wait. A
- * promise core settled is read at once; one that rejects rejects the whole.
- * Containers without a promise are handed on as they are.
- */
+// A template cannot wait. A rejection anywhere rejects the whole, as a load that threw.
 export async function awaitedData({ value, depth = 0 }: AwaitedDataInput): Promise<unknown> {
   if (depth > MAX_DEPTH || typeof value !== "object" || value === null) return value;
   if (typeof (value as { then?: unknown }).then === "function") return awaitedData({ value: await value, depth: depth + 1 });
