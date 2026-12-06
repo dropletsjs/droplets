@@ -1,5 +1,18 @@
 # @dropletsjs/droplets
 
+## 1.0.4
+
+### Patch Changes
+
+- f1ace2d: Promise fields reach the component as promises, at any depth. The generated types said a load field holding a promise was `Promise<T>`, while the component got the value: the load now settles every promise in its result's plain objects and arrays (not only the top-level fields), in parallel, and hands the component each one as a promise again, already fulfilled and marked as React's `use()` reads it (`status: "fulfilled"`, `value`). This holds on the server, at hydrate, after a `_data` refresh and on a client-only mount; `+droplet.ts`'s `load` on the server gets the server data's promises the same way. A behaviour change: code that read such a field as a value reads it with `await`, `use()` or `{#await}` now. A rejection anywhere still fails the whole load (`+error.*`), and `render.timeout` still answers 504 for a promise open at the deadline.
+  
+  `Promise` is a built-in transport: a settled promise travels in the fragment's payload and in `_data` as a marker in its place, `{ "$$DROPLET_JS_PROMISE$$": "<element-name>:<build-hash>:<droplet-id>:<render-id>:<n>" }` (the id the server's load settling gives it), listed under `transported` as `[path, "Promise"]`, its value under a new `settled` object keyed by id, whose own transported values are listed at `["settled", "<id>", …]`, and the render named under a new `render` field (`_data` answers and fragments without markup get a render id of their own); prerendered renders store it the same way. A `transport` entry named `Promise` or `undefined` in `src/hooks.ts` is ignored, as other built-in names are. A promise inside a `Map`, a `Set` or a class instance is not settled and is refused as before. `/index.js` keeps the promises it decodes in `globalThis.__DROPLETS_JS__`, a name now reserved for Droplets (a host may push to it later; an array found there is kept as its queue), one record per render (`<element-name>:<build-hash>:<droplet-id>:<render-id>`); it needs `Promise.withResolvers` (Baseline 2024). A render id (`data-droplet-render`, a renderer's `renderId`) is now 16 base64url characters, 12 random bytes.
+  
+  Handlebars templates cannot wait: the renderer hands a template each promise's value, on the server and in the browser, and its `./$types` type `data` that way (`componentTypes` is `@dropletsjs/renderer-handlebars`, with `DropletProps` and `AwaitedData`). `vite dev`, and `vite build` while it prerenders, warn once per Handlebars droplet whose data holds a promise (`handlebars-data-promise`); production says nothing.
+  
+  `rendererConformance()` checks promise fields: `hello`'s server load returns `later` and `deep.list[0]` as promises and the component renders them through `promised()` of `src/lib/promised.ts`, and shows `later` through its framework's own construct (`{#await}`, `use()`, `<Suspense>`, async setup, `until`) under `data-testid="awaited"`, checked on the server, at hydrate with nothing logged, after a refresh and when mounted (the layout is in `conformance.ts`).
+- 295ad87: A failed browser render keeps the current content until the error page is ready.
+
 ## 1.0.3
 
 ### Patch Changes
