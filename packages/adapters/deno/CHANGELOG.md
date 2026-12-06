@@ -1,5 +1,14 @@
 # @dropletsjs/adapter-deno
 
+## 1.0.4
+
+### Patch Changes
+
+- Updated dependencies [f1ace2d]
+- Updated dependencies [295ad87]
+  - @dropletsjs/droplets@1.0.4
+  - @dropletsjs/adapter-node@1.0.4
+
 ## 1.0.3
 
 ### Patch Changes
