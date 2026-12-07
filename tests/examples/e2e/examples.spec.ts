@@ -132,6 +132,34 @@ test("the props schema runs before every server load", async ({ request }) => {
   }
 });
 
+test("nothing in a droplet's props ends its payload scripts: Chromium parses one script each and reads the props back", async ({
+  page,
+  request,
+}) => {
+  const who = "</script><script>alert(1)</script><!--";
+  const response = await request.get(`${dropletsOf(exampleOf())}/droplets/ssr-hydrate?who=${encodeURIComponent(who)}`);
+  expect(response.ok()).toBe(true);
+  const dialogs: string[] = [];
+  page.on("dialog", (dialog) => {
+    dialogs.push(dialog.message());
+    void dialog.dismiss();
+  });
+  await page.setContent(await response.text());
+  const scripts = await page.locator("script").evaluateAll((nodes) =>
+    nodes.map((node) => ({
+      type: node.getAttribute("type"),
+      payload: node.getAttribute("data-droplet-payload"),
+      text: node.textContent ?? "",
+    })),
+  );
+  const payloads = scripts.filter((script) => script.payload !== null);
+  expect(payloads.map(({ type, payload }) => `${type} ${payload}`)).toEqual(["application/json context", "application/json data"]);
+  expect(JSON.parse(payloads[0]?.text ?? "").props).toEqual({ who });
+  expect(JSON.parse(payloads[1]?.text ?? "").data.who).toBe(who);
+  expect(scripts.filter((script) => script.payload === null && script.text.includes("alert"))).toEqual([]);
+  expect(dialogs).toEqual([]);
+});
+
 test("a load that throws renders the droplet's error page, and error() answers as an endpoint", async ({ request }) => {
   const droplets = dropletsOf(exampleOf());
   // handleError in +droplet.server.ts decides what +error.* shows; the thrown message stays on the server.
@@ -165,9 +193,9 @@ test.describe("a script droplet: +droplet.script.ts, a page-view tracker", () =>
     expect(html).toContain('<div style="display: contents" data-droplet-entry></div>');
     // Client only: the props ride on the element, and the one script is the data payload (CSP-clean).
     expect(html).toMatch(/^<djs-svelte data-droplet="page-views" [^>]*data-droplet-context="[^"]+"/);
-    expect(html.match(/<script\b[^>]*>/g)).toEqual(['<script type="application/text" data-droplet-payload="data">']);
+    expect(html.match(/<script\b[^>]*>/g)).toEqual(['<script type="application/json" data-droplet-payload="data">']);
     const data = html.match(/data-droplet-payload="data">([^<]+)</)?.[1] ?? "";
-    expect(JSON.parse(Buffer.from(data, "base64").toString())).toEqual({ data: { page: "pricing", views: expect.any(Number) } });
+    expect(JSON.parse(data)).toEqual({ data: { page: "pricing", views: expect.any(Number) } });
     // The props schema runs before the load, as for any droplet.
     expect((await request.get(`${dropletsOf(exampleOf())}/droplets/page-views?page=..%2Fetc`)).status()).toBe(400);
   });

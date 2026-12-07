@@ -94,18 +94,19 @@ the error page in its shadow root, and a click replayed after
 - API calls go to the droplets server, never the host page's origin. `e2e/examples.spec.ts:81`
 - Shared counter: `POST /api/counter` from a click returns a higher count. `e2e/examples.spec.ts:86`
 - Props schema trims `who` and defaults it to `world`; `{ props: { who: 42 } }` answers 400. `e2e/examples.spec.ts:119`
-- Error page: `?who=crash` answers 500 with the error page, never the thrown message. `e2e/examples.spec.ts:135`
-- `error(404)` in a load answers a plain 404 with its message. `e2e/examples.spec.ts:144`
-- `/api/greet/:name` answers JSON with `requestId` equal to the `x-request-id` header set by `hooks.server.ts`. `e2e/examples.spec.ts:149`
-- Script droplet tests run only for the Svelte example. `e2e/examples.spec.ts:159`
-- Script droplet fragment holds only the `data-droplet-payload="context"` and `data-droplet-payload="data"` payload scripts. `e2e/examples.spec.ts:167`
-- Script droplet `page-views` with `page=../etc` answers 400. `e2e/examples.spec.ts:172`
-- `/api/page-views` refuses arrays, `__proto__`, path-like and too-long names, non-JSON and a number. `e2e/examples.spec.ts:197`
-- `/api/page-views` with `text/plain` answers 403 or 415. `e2e/examples.spec.ts:212`
-- Imported image `src` is `<droplets server or prefix>/assets/droplet-<hash>.png` and loads. `e2e/examples.spec.ts:226`
-- Behind the prefix, every asset, droplet, API and `/index.js` request keeps the prefix. `e2e/examples.spec.ts:247`
-- `POST /api/counter` refuses `null`, an array, a string, non-JSON and a `by` that is not an integer within ±100 (400) and a body over 64 bytes (413); `__proto__` is an own field like any other. `e2e/examples.spec.ts:274`
-- The greeting a card shows is the universal load's output, on the server (`?who=Ana`) and in the browser (a host-written element). `e2e/examples.spec.ts:122`, `e2e/examples.spec.ts:268`
+- A `who` of `</script><script>alert(1)</script><!--` leaves one `application/json` script each for the context and the data in Chromium, both reading it back exactly, and no dialog. `e2e/examples.spec.ts:135`
+- Error page: `?who=crash` answers 500 with the error page, never the thrown message. `e2e/examples.spec.ts:163`
+- `error(404)` in a load answers a plain 404 with its message. `e2e/examples.spec.ts:172`
+- `/api/greet/:name` answers JSON with `requestId` equal to the `x-request-id` header set by `hooks.server.ts`. `e2e/examples.spec.ts:177`
+- Script droplet tests run only for the Svelte example. `e2e/examples.spec.ts:187`
+- Script droplet fragment holds only the `data-droplet-payload="context"` and `data-droplet-payload="data"` payload scripts. `e2e/examples.spec.ts:195`
+- Script droplet `page-views` with `page=../etc` answers 400. `e2e/examples.spec.ts:200`
+- `/api/page-views` refuses arrays, `__proto__`, path-like and too-long names, non-JSON and a number. `e2e/examples.spec.ts:225`
+- `/api/page-views` with `text/plain` answers 403 or 415. `e2e/examples.spec.ts:240`
+- Imported image `src` is `<droplets server or prefix>/assets/droplet-<hash>.png` and loads. `e2e/examples.spec.ts:254`
+- Behind the prefix, every asset, droplet, API and `/index.js` request keeps the prefix. `e2e/examples.spec.ts:275`
+- `POST /api/counter` refuses `null`, an array, a string, non-JSON and a `by` that is not an integer within ±100 (400) and a body over 64 bytes (413); `__proto__` is an own field like any other. `e2e/examples.spec.ts:302`
+- The greeting a card shows is the universal load's output, on the server (`?who=Ana`) and in the browser (a host-written element). `e2e/examples.spec.ts:122`, `e2e/examples.spec.ts:296`
 - Lit: server markup carries a declarative shadow root, hydration deferred. `e2e/lit.spec.ts:41`
 - Lit: hydration keeps the nodes the server rendered. `e2e/lit.spec.ts:54`
 - Lit: a fragment inserted with `innerHTML` gets its shadow root attached, then hydrates. `e2e/lit.spec.ts:108`
