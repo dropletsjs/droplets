@@ -76,6 +76,11 @@ describe("encodePayload", () => {
     expect(({} as Record<string, unknown>)["polluted"]).toBeUndefined();
   });
 
+  it("leaves a non-enumerable symbol key out", () => {
+    const value = Object.defineProperty({ a: 1 }, Symbol("x"), { value: 2, enumerable: false });
+    expect(encodePayload({ value, what: "server data" }).value).toEqual({ a: 1 });
+  });
+
   it("refuses what cannot travel, naming the path and the reason", () => {
     const cycle: Record<string, unknown> = { items: [] };
     (cycle["items"] as unknown[]).push({ back: cycle });
@@ -85,6 +90,8 @@ describe("encodePayload", () => {
     const cases: Array<[unknown, string]> = [
       [{ f: () => 1 }, "f is a function"],
       [{ s: Symbol("x") }, "s is a symbol"],
+      [{ [Symbol("x")]: 1 }, "the value itself is an object with a symbol key"],
+      [{ items: [{ ok: 1, [Symbol.for("x")]: "y" }] }, "items[0] is an object with a symbol key"],
       [{ k: new (class Thing {})() }, "k is a Thing with no transport"],
       [{ m: new (class Money extends Map {})() }, "m is a Money with no transport"],
       [{ p: Promise.resolve(1) }, "p is an unsettled promise"],

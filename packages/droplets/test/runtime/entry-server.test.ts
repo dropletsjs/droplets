@@ -249,6 +249,21 @@ describe("entry-server: load's result in its wire form", () => {
     logged.mockRestore();
   });
 
+  it("answers a load result with a symbol key with the error page, beside a promise too", async () => {
+    vi.stubEnv("DEV", true);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const loads = [() => ({ meta: { [Symbol("x")]: 1 } }), () => ({ meta: { [Symbol("x")]: 1, later: Promise.resolve(1) } })];
+    for (const load of loads) {
+      const { renderDroplet } = await entryServer({ droplets: { card: card({ load }) } });
+      const result = await renderDroplet("card", event(), { encodeData: true, ids: { element: "djs-droplet", build: "36a187" } });
+      expect(result?.failed).toBe(true);
+      expect(String((result?.error as { message?: string } | undefined)?.message)).toContain("load result");
+      expect(String((result?.error as { message?: string } | undefined)?.message)).toContain("meta is an object with a symbol key");
+    }
+    expect(logged).toHaveBeenCalled();
+    logged.mockRestore();
+  });
+
   it("gives the server data's wire form as load's without a load, and says so", async () => {
     const { renderDroplet, loadDropletData } = await entryServer({ droplets: { card: card({}) } });
     const result = await renderDroplet("card", event());
