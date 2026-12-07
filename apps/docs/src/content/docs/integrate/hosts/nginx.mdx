@@ -211,8 +211,10 @@ the admin's image uploads through.
   with a 404 for an unknown slug and a redirect for an old `v`, which SSI
   could not pass on. So the product location runs
   `auth_request /_product-check`, a request for the same fragment (no
-  `Cookie`, no body) before the page: a 404 becomes the not-found page with
-  status 404, a redirect becomes nginx's own 302 to the URL without `v`.
+  `Cookie`, no body, the page as `Referer`, since the shop redirects an old
+  `v` only for a page it knows) before the page: a 404 becomes the
+  not-found page with status 404, a redirect becomes nginx's own 302 to the
+  URL without `v`.
 
 ```nginx
 location ~ "^/product/(?<slug>[a-z0-9]+(?:-[a-z0-9]+)*)$" {
