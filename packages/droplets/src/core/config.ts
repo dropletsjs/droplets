@@ -6,6 +6,7 @@ import {
   ELEMENT_NAME_INVALID,
   ERROR_FORMAT_INVALID,
   FOLDER_OUTSIDE_PROJECT,
+  FRAGMENT_DATA_ENCODING_INVALID,
   HEALTH_IMPORT_MAP_SAME_PATH,
   HOST_INVALID,
   LIMIT_INVALID,
@@ -124,6 +125,17 @@ export type DropletsConfig = {
    */
   fragmentCacheControl?: string | false;
   /**
+   * How a fragment's inline payloads (`<script data-droplet-payload>`: the
+   * context, the data, the server data) are written. `"plain"`: JSON as
+   * text, `type="application/json"`, with `<`, `>`, `&`, U+2028 and U+2029
+   * escaped as `\uXXXX` so nothing in the data can end the script.
+   * `"base64"`: base64 of the same JSON, `type="application/text"`, for a
+   * host or filter that rewrites the text of inline scripts. The browser
+   * reads both, whatever this says. A prerendered fragment is written with
+   * the build's value. Default: `"plain"`.
+   */
+  fragmentDataEncoding?: FragmentDataEncoding;
+  /**
    * The `Cache-Control` of `public/`, served at `/assets/public/*` in a
    * build. Its files keep their names from build to build, so by default
    * the browser revalidates them each time: `no-cache`, with an `ETag` and
@@ -222,6 +234,12 @@ export type BodyLimits = {
   props: number;
 };
 
+/** The values `fragmentDataEncoding` takes. */
+export const FRAGMENT_DATA_ENCODINGS = ["plain", "base64"] as const;
+
+/** See `DropletsConfig["fragmentDataEncoding"]`. */
+export type FragmentDataEncoding = (typeof FRAGMENT_DATA_ENCODINGS)[number];
+
 /** The values `dev.strategy` takes. */
 export const DEV_STRATEGIES = ["hmr", "remount", "reload", "manual"] as const;
 
@@ -247,6 +265,7 @@ export type ResolvedDropletsConfig = {
   /** Origins, `"*"` for all; this server's own is always trusted. */
   trustedOrigins: string[];
   fragmentCacheControl: string | false;
+  fragmentDataEncoding: FragmentDataEncoding;
   publicCacheControl: string | false;
   csrf: { checkOrigin: boolean };
   limits: BodyLimits;
@@ -273,6 +292,7 @@ export const DEFAULTS = {
   serverPort: 8000,
   limits: { json: 1024 * 1024, form: 1024 * 1024, multipart: 10 * 1024 * 1024, props: 8 * 1024 },
   fragmentCacheControl: "private, no-store, no-transform",
+  fragmentDataEncoding: "plain",
   publicCacheControl: "no-cache",
   render: { timeout: 5000, rerunLoad: false },
 } as const;
@@ -480,6 +500,17 @@ function resolveTimeout({ timeout }: ResolveTimeoutInput): number {
   return timeout;
 }
 
+type ResolveFragmentDataEncodingInput = { value: unknown };
+
+function resolveFragmentDataEncoding({ value }: ResolveFragmentDataEncodingInput): FragmentDataEncoding {
+  if (value === undefined) return DEFAULTS.fragmentDataEncoding;
+  const encoding = FRAGMENT_DATA_ENCODINGS.find((e) => e === value);
+  if (encoding === undefined) {
+    throw dropletsError({ message: FRAGMENT_DATA_ENCODING_INVALID, params: { value: shownValue({ value }) } });
+  }
+  return encoding;
+}
+
 type ResolveErrorFormatInput = { value: unknown };
 
 function resolveErrorFormat({ value }: ResolveErrorFormatInput): ErrorFormat {
@@ -549,6 +580,7 @@ export function resolveConfig(user: DropletsConfig, env: ResolveConfigEnv = {}):
       value: user.fragmentCacheControl,
       fallback: DEFAULTS.fragmentCacheControl,
     }),
+    fragmentDataEncoding: resolveFragmentDataEncoding({ value: user.fragmentDataEncoding }),
     publicCacheControl: resolveCacheControl({
       option: "publicCacheControl",
       value: user.publicCacheControl,

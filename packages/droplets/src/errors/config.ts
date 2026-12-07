@@ -78,6 +78,13 @@ export const CACHE_CONTROL_INVALID = {
   fix: "write one line of Cache-Control directives, or false to send none",
 } satisfies AnyMessage;
 
+export const FRAGMENT_DATA_ENCODING_INVALID = {
+  code: "fragment-data-encoding-invalid",
+  level: "error",
+  what: ({ value }: { value: string }) => `fragmentDataEncoding is ${value}`,
+  fix: 'write "plain" (JSON as text, the default) or "base64" (for a host that rewrites inline script text) in droplets.config.ts',
+} satisfies AnyMessage;
+
 export const LIMIT_INVALID = {
   code: "limit-invalid",
   level: "error",
@@ -422,6 +429,10 @@ export const CONFIG_PAGES: ErrorPages = {
   },
   "cache-control-invalid": {
     when: "droplets.config.ts sets fragmentCacheControl or publicCacheControl to an empty value, a value on several lines, or something that is not a string or false.",
+    see: "/guides/configuration/#options",
+  },
+  "fragment-data-encoding-invalid": {
+    when: 'droplets.config.ts sets fragmentDataEncoding to something other than "plain" or "base64".',
     see: "/guides/configuration/#options",
   },
   "limit-invalid": {

@@ -71,6 +71,7 @@ describe("resolveConfig", () => {
       element: "djs-droplet",
       trustedOrigins: [],
       fragmentCacheControl: "private, no-store, no-transform",
+      fragmentDataEncoding: "plain",
       publicCacheControl: "no-cache",
       csrf: { checkOrigin: true },
       limits: DEFAULTS.limits,
@@ -207,6 +208,26 @@ describe("resolveConfig", () => {
         expect.objectContaining({
           code: "error-format-invalid",
           message: expect.stringContaining(`errorFormat is ${typeof value === "string" ? JSON.stringify(value) : String(value)}`),
+        }),
+      );
+    }
+  });
+
+  it('takes fragmentDataEncoding "plain" or "base64", "plain" by default, and refuses anything else with its own code', () => {
+    expect(resolveConfig({}).fragmentDataEncoding).toBe("plain");
+    expect(resolveConfig({ fragmentDataEncoding: "base64" }).fragmentDataEncoding).toBe("base64");
+    expect(resolveConfig({ fragmentDataEncoding: "plain" }).fragmentDataEncoding).toBe("plain");
+    const cases: Array<[unknown, string]> = [
+      ["json", '"json"'],
+      ["Base64", '"Base64"'],
+      [true, "true"],
+      [null, "null"],
+    ];
+    for (const [value, shown] of cases) {
+      expect(() => resolveConfig({ fragmentDataEncoding: value as never }), shown).toThrow(
+        expect.objectContaining({
+          code: "fragment-data-encoding-invalid",
+          message: expect.stringContaining(`  what: fragmentDataEncoding is ${shown}\n  fix: write "plain"`),
         }),
       );
     }
