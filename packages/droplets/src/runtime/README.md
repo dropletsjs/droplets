@@ -174,7 +174,7 @@ Then the route.
 - A prerendered lookup for a droplet with `ssr = false` and no entry for these props answers 404. `app.ts:1283`
 - The fragment's context script is written only when the answer has server markup, rendered live or stored at build whatever `ssr` says; without markup (`ssr = false`, `?noSSR`, `?clientOnly`) the context goes on `data-droplet-context`. `app.ts:1756`
 - A fragment of a droplet with `hydrate = false` carries no context, neither the script nor `data-droplet-context`, its error page included; only its markup (and its stylesheet link). `app.ts:1642`
-- Under `vite dev`, `withDevContext` in `vite/dev.ts` writes `data-droplet-context` onto a fragment that carries no context, from the host and props its `transform` ran with, for the dev remount; the runtime app knows nothing of it, so a production server bundles none of it. An `ssr = false`, `hydrate = false` fragment has no markup, so no `transform` runs and it stays bare. `../vite/dev.ts:56`
+- Under `vite dev`, `withDevContext` in `vite/dev.ts` writes `data-droplet-context` onto a fragment that carries no context (no attribute, and no context script of either `type`), from the host and props its `transform` ran with, for the dev remount; the runtime app knows nothing of it, so a production server bundles none of it. An `ssr = false`, `hydrate = false` fragment has no markup, so no `transform` runs and it stays bare. `../vite/dev.ts:56`
 - A data payload is written only when the droplet hydrates and the request is not `clientOnly`, and never more than one: `data-droplet-payload="data"` (the result of `+droplet.ts`'s `load`, or the server data when the droplet has no such `load`) when the server ran `load` and `render.rerunLoad` is false, else `data-droplet-payload="server"` (the server data under `server`; `ssr = false`, `?noSSR`, a stored render under `rerunLoad`, or `rerunLoad` true). A failed render's `{ failed, error }` stays on `data`. `app.ts:1805`, `app.ts:1007`
 - `load`'s result passes the payload contract only when it goes into the HTML (`renderDroplet`'s `encodeData`); a violation renders `+error` like a failed load. A stored render keeps both encoded payloads (`data`/`transported` and `loadResult`), `loadResult` only when the build writes `data`. `entry-server.ts:411`, `app.ts:1718`
 - `data-droplet-render` is written only when there is server HTML. `element.ts:61`
@@ -318,7 +318,11 @@ Then the route.
 
 - The fragment element is `<djs-droplet>` unless `element` says otherwise. `app.ts:977`
 - The fragment element carries `data-droplet`, and optionally `data-droplet-build`, `data-droplet-render`, `data-droplet-context` and `data-droplet-error`. `element.ts:66`
-- Inline payloads are `<script type="application/text">` with `data-droplet-payload="context"`, `data-droplet-payload="data"` or `data-droplet-payload="server"`. `element.ts:48`
+- Inline payloads are `<script>` with `data-droplet-payload="context"`, `data-droplet-payload="data"` or `data-droplet-payload="server"`, `type="application/json"` under `fragmentDataEncoding: "plain"` (the default) and `type="application/text"` under `"base64"`. `element.ts:50`, `element.ts:56`
+- Under `"plain"` a payload is `JSON.stringify` of the value with every `<`, `>`, `&`, U+2028 and U+2029 replaced by its `\uXXXX` escape, so its text holds none of them and parses as JSON unchanged. `app.ts:504`, `app.ts:512`
+- Under `"base64"` a payload is base64 of the UTF-8 JSON with `<` as `\u003c`, byte for byte the form before `fragmentDataEncoding`. `app.ts:511`
+- `data-droplet-context` is base64 of the JSON whatever `fragmentDataEncoding` says. `app.ts:1877`
+- `fragmentDataEncoding` is read once per app (`"plain"` when absent) and applies to the context, `data` and `server` payloads alike; the prerender worker passes the build's value to the app that writes the prerender files. `app.ts:1001`, `../vite/prerender-worker.ts:123`
 - The droplet's stylesheet link carries `data-droplet-style`. `element.ts:72`
 - Server HTML sits in `<div style="display: contents" data-droplet-entry>`. `element.ts:73`
 - Inline JSON escapes `<` as `<`. `app.ts:452`
@@ -337,6 +341,7 @@ Then the route.
 
 ### The element (`entry-client.ts`)
 
+- The element reads an inline payload by its `type`, whatever the server's `fragmentDataEncoding`: `application/json` with `JSON.parse` (no reviver), `application/text` as base64 JSON; any other `type` is logged as `inline-payload-unreadable`, as a payload that does not parse. `entry-client.ts:524`
 - The element reads props from the inline context script, then `data-droplet-context`, then `data-droplet-props` (plain JSON); a payload that does not parse is logged and the next one is read. `entry-client.ts:564`
 - The element hydrates from the `data` payload without running `load`; else it decodes the `server` payload and runs `load` on it; else it asks `_data` and runs `load`. A refresh and a client-only mount always run `load`. `entry-client.ts:533`, `entry-client.ts:1012`
 - An inline data payload whose `transported` table cannot be applied is logged (`payload-undecodable`) and taken as absent, so the next one (`server`, then `_data`) is read; an undecodable `_data` answer renders nothing. `entry-client.ts:533`, `entry-client.ts:901`

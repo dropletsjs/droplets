@@ -51,6 +51,7 @@ production server never carries it.
 | `host` | absent: computed per request | one bare origin, no path; never `"*"` |
 | `trustedOrigins` | `[]` | an array; each `"*"` or a bare origin, no path |
 | `fragmentCacheControl` | `private, no-store, no-transform` | non-empty, no CR/LF, trimmed; `false` sends none; the app adds `no-transform` to any value |
+| `fragmentDataEncoding` | `plain` | `"plain"` or `"base64"` |
 | `publicCacheControl` | `no-cache` | as `fragmentCacheControl`; `/assets/public/*` only |
 | `csrf.checkOrigin`, `warnImportMap` | `true` | |
 | `limits` | json 1 MB, form 1 MB, multipart 10 MB, props 8 KB | each a positive number; `Infinity` lifts it |
@@ -123,6 +124,7 @@ builds and runs them.
 - `fragmentCacheControl` defaults to `private, no-store, no-transform`; `false` sends none. `config.ts:266`, `config.ts:387`
 - `fragmentCacheControl` must be a non-empty string without CR or LF; it is trimmed. `config.ts:388`
 - `publicCacheControl` defaults to `no-cache`, `false` sends none, and is checked by the same `resolveCacheControl` as `fragmentCacheControl`, the error naming the option. `config.ts:267`, `config.ts:385`, `config.ts:531`
+- `fragmentDataEncoding` defaults to `"plain"`; anything but `"plain"` or `"base64"` throws `fragment-data-encoding-invalid`, the value shown (`JSON.stringify` for a string). `config.ts:295`, `config.ts:505`
 - `csrf.checkOrigin` defaults to `true`. `config.ts:455`
 - `warnImportMap` defaults to `true`. `config.ts:521`
 - `limits` defaults: json 1 MB, form 1 MB, multipart 10 MB, props 8 KB. `config.ts:265`

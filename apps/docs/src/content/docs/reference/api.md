@@ -95,8 +95,8 @@ export const handleError: HandleDropletError;
 ```
 
 `load` runs on the server after the server load, and its result is inlined
-into the fragment (`data-droplet-payload="data"`, transported values
-included): the browser hydrates the component with it and does not run
+into the fragment (`data-droplet-payload="data"`, JSON or base64 JSON by
+[`fragmentDataEncoding`](#dropletsconfigts), transported values included): the browser hydrates the component with it and does not run
 `load` again. The browser runs it on a refresh, a client-only mount and
 when the inline payload cannot be read, and at hydrate as well with
 `render.rerunLoad: true`. Its result follows
@@ -212,6 +212,7 @@ dropped without a warning. A value that fails its check throws a
 | `csrf.checkOrigin` | `boolean` | `true` | Answer `403` to a form-urlencoded, multipart or `text/plain` `POST`, `PUT`, `PATCH` or `DELETE` to `/droplets/*`, `/api/*` or the import map whose `Origin` is not this server, `host` or in `trustedOrigins`. One without `Origin` is refused too. |
 | `limits` | `{ json?, form?, multipart?, props? }` | `1 MB`, `1 MB`, `10 MB`, `8 KB` | Largest bodies in bytes: JSON, form-urlencoded and `text/plain`, multipart and any other type (`413`), and the `x-droplet-props` header (`431`). Positive numbers; `Infinity` lifts one. |
 | `fragmentCacheControl` | `string \| false` | `"private, no-store, no-transform"` | The `Cache-Control` of fragments and `_data` when neither the load (`setHeaders`) nor `handle` set one. `false` sends none of it. A non-empty value without line breaks. `no-transform` is added to every fragment and `_data` answer that lacks it. |
+| `fragmentDataEncoding` | `"plain" \| "base64"` | `"plain"` | How a fragment writes its inline payloads: `"plain"`, the JSON as text under `type="application/json"`, `<`, `>`, `&`, U+2028 and U+2029 escaped as `\u003c`-style escapes; `"base64"`, base64 of the UTF-8 JSON under `type="application/text"`, for a host that rewrites inline script text. `/index.js` reads both whatever it says; prerendered fragments use the build's value; `data-droplet-context` and `x-droplet-props` stay base64. Anything else fails the build (`fragment-data-encoding-invalid`). |
 | `publicCacheControl` | `string \| false` | `"no-cache"` | The `Cache-Control` of `/assets/public/*`, on every adapter, with an `ETag` and `304`. `false` sends none. Same check as `fragmentCacheControl`. |
 | `render` | `{ timeout?, rerunLoad? }` | `{ timeout: 5000, rerunLoad: false }` | `timeout`: milliseconds a droplet's loads and render may take for a fragment or `_data`, from after `handle`, the props schema and any form action; past it `504`, with `error` `{ status: 504, message: "Gateway Timeout" }`. The load sees it in `event.request.signal`. An integer from `0` to `2147483647`, or `Infinity` (none). Not applied while prerendering. `rerunLoad`: `true` runs `+droplet.ts`'s `load` again in the browser at hydrate, the fragment carrying the server data (`data-droplet-payload="server"`) instead of `load`'s result; a boolean, else the build fails ([Where `load` runs](/guides/configuration/#where-load-runs)). |
 | `health` | `string \| false` | `"/health"` | The path answering `ok`, before `handle`. `false` turns it off. |
@@ -965,10 +966,12 @@ lacks one. See
 | `data-droplet-render` | server | The server render's id, when there is server markup. |
 | `data-droplet-error` | server | The markup is the error page. |
 
-Children: `<script type="application/text" data-droplet-payload="context">`,
-`<script type="application/text" data-droplet-payload="data">` or
-`<script type="application/text" data-droplet-payload="server">` (one of
-the two),
+Children: `<script type="application/json" data-droplet-payload="context">`,
+`<script type="application/json" data-droplet-payload="data">` or
+`<script type="application/json" data-droplet-payload="server">` (one of
+the two; `type="application/text"` and base64 under
+`fragmentDataEncoding: "base64"`, and the element reads either by its
+`type`),
 `<link rel="stylesheet" data-droplet-style>` to the droplet's `style.css`
 (added by the element when the fragment brought none, with
 `<link rel="preload" data-droplet-preload>` for the stylesheets it imports),

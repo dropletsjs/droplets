@@ -100,6 +100,25 @@ What ships is described by the guides at https://dropletsjs.dev; where the two d
   value, with no hydration mismatch. The renderer conformance kit checks
   this on every renderer (`data-testid="awaited"`).
 
+## Inline payloads: plain JSON by default, `fragmentDataEncoding` (built in 1.0.5, decided 2026-12-07)
+
+- The fragment's payload scripts (`data-droplet-payload="context"`, `"data"`,
+  `"server"`) carry the JSON as text, `type="application/json"`, instead of
+  base64: readable in a page's source, smaller before compression, and parsed
+  without a decode step.
+- `<`, `>`, `&`, U+2028 and U+2029 are written as `\u` escapes after
+  `JSON.stringify`, which only changes string contents: `<` alone keeps
+  `</script>` and `<!--` from ending or altering the script, the others keep
+  the text inert for any tool a host runs over it, and the text stays valid
+  JSON.
+- `fragmentDataEncoding: "base64"` in `droplets.config.ts` writes the old
+  form, `type="application/text"`, for a host or filter that rewrites inline
+  script text. The browser picks by `type`, so `/index.js` reads both whatever
+  the server says; any other `type` is unreadable, as a payload that does not
+  parse. A prerendered fragment uses the build's value.
+- `data-droplet-context` (an attribute) and `x-droplet-props` (a header) stay
+  base64.
+
 ## Errors: one registry of codes, and `errorFormat` (built in 1.0.2, decided 2026-11-23)
 
 - Every framework message, error or warning, in `vite build`, `vite dev`,

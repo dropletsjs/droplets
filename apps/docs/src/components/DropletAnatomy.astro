@@ -64,7 +64,7 @@ const notes: Note[] = [
   {
     key: "part.inline",
     title: "Inline payloads",
-    text: "`data-droplet-payload=\"context\"` carries the props and the host, `data-droplet-payload=\"data\"` the load's result, both base64 JSON. Hydration reads them, so the browser asks for nothing more.",
+    text: "`data-droplet-payload=\"context\"` carries the props and the host, `data-droplet-payload=\"data\"` the load's result, both JSON (base64 under `fragmentDataEncoding: \"base64\"`). Hydration reads them, so the browser asks for nothing more.",
     link: ["On connect", "guides/in-the-browser/#what-happens-on-connect"],
   },
   {
