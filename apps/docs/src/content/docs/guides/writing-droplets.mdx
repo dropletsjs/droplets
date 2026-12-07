@@ -199,8 +199,8 @@ with `console.error`. The server data is checked on every render, the
 universal load's result whenever it goes into the fragment (not for a
 droplet that never hydrates, nor with `render.rerunLoad`). Refused are:
 
-- a function, a symbol, a promise inside a `Map`, a `Set` or a class
-  instance (the load does not settle it there);
+- a function, a symbol, an object with a symbol key, a promise inside a
+  `Map`, a `Set` or a class instance (the load does not settle it there);
 - an instance of any other class, a subclass of `Map` or `Date` included,
   unless [a transport of your own](#your-own-types) carries it;
 - a cycle (a value that holds itself; the same object in two places is
