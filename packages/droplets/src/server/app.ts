@@ -132,6 +132,7 @@ export function createServerApp({ ssr, assets, config }: ServerAppOptions): Drop
     location: config.location,
     host: config.host,
     fragmentCacheControl: config.fragmentCacheControl,
+    fragmentDataEncoding: config.fragmentDataEncoding,
     csrf: config.csrf,
     limits: config.limits,
     render: config.render,

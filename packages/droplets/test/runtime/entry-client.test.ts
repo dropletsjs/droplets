@@ -814,6 +814,45 @@ describe("<djs-droplet>", () => {
     expect((fake.default.mock.calls[0]?.[3] as { form?: unknown } | undefined)?.form).toEqual({ ok: true });
   });
 
+  it("reads each inline payload by its type: JSON under application/json, base64 JSON under application/text", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const hostile = "</script><!-- & > Zoë 東京 \u2028";
+    const escaped = (value: unknown) =>
+      JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, "0")}`);
+    const write = (type: string, value: unknown) => (type === "application/json" ? escaped(value) : encode(value));
+    for (const type of ["application/json", "application/text"]) {
+      const withData = fakeModule();
+      mount(
+        `<djs-droplet data-droplet="hello"><script type="${type}" data-droplet-payload="data">${write(type, { data: { greeting: hostile } })}</script>` +
+          `<div data-droplet-entry><p>ssr</p></div></djs-droplet>`,
+      );
+      await tick();
+      expect(withData.default.mock.calls[0]?.[1], type).toEqual({ greeting: hostile });
+      const withContext = fakeModule();
+      mount(
+        `<djs-droplet data-droplet="plain"><script type="${type}" data-droplet-payload="context">${write(type, { host: "https://host.test/a", props: { who: hostile } })}</script></djs-droplet>`,
+      );
+      await tick();
+      expect((await dataOf({ fake: withContext })).props, type).toEqual({ who: hostile });
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("refuses a payload of any other type as unreadable, and reads the next place", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const fake = fakeModule();
+    mount(
+      `<djs-droplet data-droplet="plain" data-droplet-props='{"from":"params"}'>` +
+        `<script type="text/plain" data-droplet-payload="context">{"props":{"from":"script"}}</script></djs-droplet>`,
+    );
+    await tick();
+    expect((await dataOf({ fake })).props).toEqual({ from: "params" });
+    expect(error).toHaveBeenCalled();
+    for (const call of error.mock.calls) expect(String(call[0])).toContain('failed to parse [data-droplet-payload="context"]');
+  });
+
   it("runs load over the server payload, then hydrates: no validation, no fetch", async () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);

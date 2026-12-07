@@ -44,7 +44,7 @@ import {
   type TransformEvent,
 } from "./server.ts";
 import type { DevLog } from "./dev-log.ts";
-import { DEFAULTS, type BodyLimits, type DropletsCorsOptions } from "../core/config.ts";
+import { DEFAULTS, type BodyLimits, type DropletsCorsOptions, type FragmentDataEncoding } from "../core/config.ts";
 import { dropletsError, type ErrorFormat, formatMessage, formatterOf, setErrorFormatter } from "../errors/format.ts";
 import {
   ACTION_FAILED,
@@ -251,6 +251,8 @@ export type DropletsAppOptions = {
   host?: string | undefined;
   /** See `DropletsConfig.fragmentCacheControl`. Default: `private, no-store, no-transform`. */
   fragmentCacheControl?: string | false | undefined;
+  /** See `DropletsConfig.fragmentDataEncoding`. Default: `"plain"`. */
+  fragmentDataEncoding?: FragmentDataEncoding | undefined;
   /** See `DropletsConfig.csrf`. Default: the `Origin` check is on. */
   csrf?: { checkOrigin: boolean } | undefined;
   /** See `DropletsConfig.limits`. */
@@ -496,14 +498,18 @@ function propsFromRequest({ c, devLog }: PropsFromRequestInput): Record<string, 
   return undefined;
 }
 
-type SerializeBase64Input = { data: unknown };
+type SerializeInlineInput = { data: unknown; encoding: FragmentDataEncoding };
 
-/** Base64 of the JSON with `<` escaped, for inlining into HTML; `""` for `undefined`. */
-function serializeBase64({ data }: SerializeBase64Input): string {
+// `<` alone could end the script or open a comment; the others keep the text inert for any HTML or JavaScript tool a host runs over it.
+const SCRIPT_UNSAFE = /[<>&\u2028\u2029]/g;
+
+/** The JSON for a payload script (`"plain"`) or an attribute (`"base64"`); `""` for `undefined`. */
+function serializeInline({ data, encoding }: SerializeInlineInput): string {
   if (data === undefined) return "";
   const json = JSON.stringify(data);
   if (json === undefined) return "";
-  return encodeBase64({ text: json.replace(/</g, "\\u003c") });
+  if (encoding === "base64") return encodeBase64({ text: json.replace(/</g, "\\u003c") });
+  return json.replace(SCRIPT_UNSAFE, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
 type PublicLocationInput = { c: Context };
@@ -992,6 +998,7 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
     !options.building && tokens && options.tokenNonce !== undefined ? tokens.hostTokens({ nonce: options.tokenNonce }) : undefined;
   const importMapPaths = options.importMap ? [options.importMap.path, `${options.importMap.path}.js`] : [];
   const cacheControl = options.fragmentCacheControl === undefined ? DEFAULTS.fragmentCacheControl : options.fragmentCacheControl;
+  const dataEncoding = options.fragmentDataEncoding ?? DEFAULTS.fragmentDataEncoding;
   const renderTimeout = options.building ? Number.POSITIVE_INFINITY : (options.render?.timeout ?? DEFAULTS.render.timeout);
   const encode = options.encodePayload ?? encodeBuiltins;
   const rerunLoad = options.render?.rerunLoad ?? DEFAULTS.render.rerunLoad;
@@ -1676,7 +1683,7 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
     let dataWire: Encoded | undefined;
     let payloadName: "data" | "server" = "data";
     let assets: FragmentAssets;
-    let contextData: string;
+    let contextWire: unknown;
     // What the load set, or what a build-time render kept.
     let answerHeaders: Iterable<[string, string]> = ctx.headers;
     let isTimedOut = false;
@@ -1814,7 +1821,7 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
         html = await options.transformDroplet(ctx.droplet, { ...event, html });
       }
       assets = await fragmentAssets({ ctx });
-      contextData = serializeBase64({ data: ctx.wire });
+      contextWire = ctx.wire;
       // Always an envelope, even around `undefined`: its presence tells the
       // client the server ran and `_data` is not needed. Client-only fragments
       // carry none, nor do components that never run in the browser. One data
@@ -1846,8 +1853,8 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
     // says), the context rides in its script; without, on the attribute.
     // A droplet that never runs in the browser carries none: an enhanced
     // form takes its props from its action URL.
-    const context = hydrates ? contextData : "";
-    const inlineContext = html ? context : "";
+    const context = hydrates ? contextWire : undefined;
+    const inlineContext = html ? serializeInline({ data: context, encoding: dataEncoding }) : "";
     if (assets.link) c.header("link", assets.link);
     // An error page carries none: a cache-control meant for the droplet's
     // content must not keep its failure.
@@ -1862,11 +1869,12 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
         html,
         // Only server markup has an id to hydrate with.
         renderId: html ? renderId : undefined,
-        dropletData: envelope ? serializeBase64({ data: liveData({ ctx, data: envelope }) }) : "",
+        dropletData: envelope ? serializeInline({ data: liveData({ ctx, data: envelope }), encoding: dataEncoding }) : "",
         dataPayload: payloadName,
+        dataEncoding,
         dropletContext: inlineContext,
-        // Without an inline script the client reads the context off the attribute.
-        contextAttr: inlineContext ? undefined : context || undefined,
+        // Without an inline script the client reads the context off the attribute, always base64.
+        contextAttr: inlineContext ? undefined : serializeInline({ data: context, encoding: "base64" }) || undefined,
         // The client hydrates the error page instead of the droplet.
         error: payload.failed === true,
         stylesheet: assets.stylesheet,

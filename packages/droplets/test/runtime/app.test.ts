@@ -26,8 +26,8 @@ type PayloadInput = { html: string; payload: "data" | "server" | "context" };
 
 /** Pulls the inlined payload out of a `<script data-droplet-payload="…">` tag. */
 function payload({ html, payload }: PayloadInput): unknown {
-  const match = html.match(new RegExp(`<script type="application/text" data-droplet-payload="${payload}">([^<]*)</script>`));
-  return match?.[1] ? decode(match[1]) : undefined;
+  const match = html.match(new RegExp(`<script type="application/json" data-droplet-payload="${payload}">([^<]*)</script>`));
+  return match?.[1] ? JSON.parse(match[1]) : undefined;
 }
 
 function fakeApp(overrides: Partial<DropletsAppOptions> = {}) {
@@ -1883,6 +1883,86 @@ describe("createDropletsApp: inline data", () => {
     // Present, so the client knows not to ask _data.
     expect(payload({ html, payload: "data" })).toEqual({});
   });
+
+  /** The `type` and the text of every `<script>` of a fragment, as written. */
+  const scriptsOf = (html: string) =>
+    [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].map(([, attrs, text]) => ({ attrs, text }));
+  const hostile = "</script><script>alert(1)</script><!-- --> & > \u2028\u2029";
+
+  it("writes JSON as text by default, type application/json, the context's included", async () => {
+    const { app } = fakeApp();
+    const html = await (await app.request("http://drops.test/droplets/hello?who=Ada")).text();
+    expect(html).toContain(
+      '<script type="application/json" data-droplet-payload="context">{"host":"http://drops.test/","props":{"who":"Ada"}}</script>',
+    );
+    expect(html).toContain(
+      '<script type="application/json" data-droplet-payload="data">{"data":{"name":"hello","props":{"who":"Ada"}}}</script>',
+    );
+    expect(html).not.toContain("application/text");
+  });
+
+  it('writes base64 of the JSON, type application/text, with fragmentDataEncoding: "base64", byte for byte as before', async () => {
+    const { app } = fakeApp({ fragmentDataEncoding: "base64" });
+    const html = await (await app.request("http://drops.test/droplets/hello?who=%3C%C3%A9")).text();
+    const b64 = (json: string) => Buffer.from(json, "utf8").toString("base64");
+    expect(html).toContain(
+      `<script type="application/text" data-droplet-payload="context">${b64('{"host":"http://drops.test/","props":{"who":"\\u003cé"}}')}</script>`,
+    );
+    expect(html).toContain(
+      `<script type="application/text" data-droplet-payload="data">${b64('{"data":{"name":"hello","props":{"who":"\\u003cé"}}}')}</script>`,
+    );
+  });
+
+  it("keeps the context attribute base64 under either encoding", async () => {
+    for (const fragmentDataEncoding of ["plain", "base64"] as const) {
+      const { app } = fakeApp({ fragmentDataEncoding });
+      const html = await (await app.request("http://drops.test/droplets/hello?noSSR&who=X")).text();
+      const attr = html.match(/ data-droplet-context="([^"]+)"/)?.[1];
+      expect(attr && decode(attr), fragmentDataEncoding).toEqual({ host: "http://drops.test/", props: { who: "X" } });
+    }
+  });
+
+  it("lets nothing in the data end its script or open a comment: one script per payload, the data exactly as sent", async () => {
+    const { app } = fakeApp({
+      renderDroplet: async () => ({ html: "<p>x</p>", hasLoad: false as const, serverData: { [hostile]: hostile, list: [hostile] } }),
+    });
+    const html = await (await app.request(`http://drops.test/droplets/hello?who=${encodeURIComponent(hostile)}`)).text();
+    const scripts = scriptsOf(html);
+    expect(scripts.map((script) => script.attrs)).toEqual([
+      ' type="application/json" data-droplet-payload="context"',
+      ' type="application/json" data-droplet-payload="data"',
+    ]);
+    for (const { text } of scripts) expect(text).not.toMatch(/[<>&\u2028\u2029]/);
+    expect(JSON.parse(scripts[0]?.text ?? "")).toEqual({ host: "http://drops.test/", props: { who: hostile } });
+    expect(JSON.parse(scripts[1]?.text ?? "")).toEqual({ data: { [hostile]: hostile, list: [hostile] } });
+  });
+
+  it("escapes the error envelope the same way", async () => {
+    const { app } = fakeApp({
+      renderError: async () => ({ html: "<p>oops</p>" }),
+      renderDroplet: async () => ({ failed: true as const, error: { message: hostile } }),
+    });
+    const html = await (await app.request("http://drops.test/droplets/hello")).text();
+    const data = scriptsOf(html).find((script) => script.attrs?.includes('payload="data"'));
+    expect(scriptsOf(html)).toHaveLength(2);
+    expect(data?.text).not.toMatch(/[<>&]/);
+    expect(JSON.parse(data?.text ?? "")).toEqual({ error: { message: hostile } });
+  });
+
+  it("round-trips text beyond ASCII as it is, in either encoding", async () => {
+    const text = "Zoë, Ελένη, 東京, 🌊, \u0000\u001f";
+    for (const fragmentDataEncoding of ["plain", "base64"] as const) {
+      const { app } = fakeApp({
+        fragmentDataEncoding,
+        renderDroplet: async () => ({ html: "<p>x</p>", hasLoad: false as const, serverData: { text } }),
+      });
+      const html = await (await app.request("http://drops.test/droplets/hello")).text();
+      const [, type, body] = html.match(/<script type="([^"]+)" data-droplet-payload="data">([^<]*)<\/script>/) ?? [];
+      const json = type === "application/text" ? Buffer.from(body ?? "", "base64").toString("utf8") : (body ?? "");
+      expect(JSON.parse(json), fragmentDataEncoding).toEqual({ data: { text } });
+      if (fragmentDataEncoding === "plain") expect(body).toContain("Zoë, Ελένη, 東京, 🌊");
+    }
+  });
 });
 
 describe("createDropletsApp: the payload contract", () => {
@@ -1937,7 +2017,7 @@ describe("createDropletsApp: the payload contract", () => {
     });
     const html = await (await app.request("/droplets/hello")).text();
     const match = html.match(/data-droplet-payload="data">([^<]*)</)?.[1] ?? "";
-    expect(Buffer.from(match, "base64").toString("utf8")).toBe('{"data":{"n":1,"list":["a"]}}');
+    expect(match).toBe('{"data":{"n":1,"list":["a"]}}');
   });
 
   it("swaps a stored render's tokens over its tree and its table together", async () => {

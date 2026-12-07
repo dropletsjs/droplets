@@ -57,7 +57,7 @@ describe.skipIf(!hasBun)("bun entry", () => {
     expect(html.startsWith('<test-droplet data-droplet="hello"')).toBe(true);
     // Runtime secrets come from the process environment.
     const data = html.match(/data-droplet-payload="data">([^<]+)</)?.[1];
-    expect(data && JSON.parse(Buffer.from(data, "base64").toString("utf8")).data).toMatchObject({ who: "Bun", secret: "from-bun" });
+    expect(data && JSON.parse(data).data).toMatchObject({ who: "Bun", secret: "from-bun" });
 
     const manifest = JSON.parse(await readFile(resolve(outDir, "client/droplets.json"), "utf8"));
     const entry = await fetch(`${origin}/index.js`);

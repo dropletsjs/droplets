@@ -516,16 +516,25 @@ export class DjsDropletElement extends HTMLElement {
     return this.#ownStyle.ready;
   }
 
-  /** An inline payload of this element, never of a droplet nested in it. */
+  /**
+   * An inline payload of this element, never of a droplet nested in it, read
+   * by its `type` whatever this server's `fragmentDataEncoding`: a fragment
+   * cached from another build or setting still reads.
+   */
   _readInline<T>({ selector }: ReadInlineInput): InlinePayload<T> {
-    const raw = this.querySelector(`:scope > ${selector}`)?.textContent?.trim();
-    if (!raw) return { found: false, data: undefined };
+    const script = this.querySelector(`:scope > ${selector}`);
+    const raw = script?.textContent?.trim();
+    if (!script || !raw) return { found: false, data: undefined };
+    const type = script.getAttribute("type")?.trim().toLowerCase();
+    let error: unknown = `type ${JSON.stringify(type ?? null)}`;
     try {
-      return { found: true, data: decodeBase64Json<T>({ encoded: raw }) };
-    } catch (error) {
-      console.error(formatMessage({ message: INLINE_PAYLOAD_UNREADABLE, params: { selector }, droplet: this.dataset["droplet"] }), error);
-      return { found: true, data: undefined };
+      if (type === "application/json") return { found: true, data: JSON.parse(raw) as T };
+      if (type === "application/text") return { found: true, data: decodeBase64Json<T>({ encoded: raw }) };
+    } catch (thrown) {
+      error = thrown;
     }
+    console.error(formatMessage({ message: INLINE_PAYLOAD_UNREADABLE, params: { selector }, droplet: this.dataset["droplet"] }), error);
+    return { found: true, data: undefined };
   }
 
   /**

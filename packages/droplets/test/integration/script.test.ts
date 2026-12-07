@@ -82,16 +82,16 @@ async function scripts(dir: string): Promise<string> {
 /** What a fragment's `data-droplet-payload="server"` carries: the server data, for the browser's `load`. */
 const dataOf = (html: string) => {
   const match = html.match(/data-droplet-payload="server">([^<]+)</)?.[1];
-  return match ? JSON.parse(Buffer.from(match, "base64").toString()) : undefined;
+  return match ? JSON.parse(match) : undefined;
 };
 
 /** The client-only fragment of a script droplet: the context on the element, the server payload, an empty content root. */
 function expectScriptFragment(html: string) {
   expect(html).toMatch(
-    /^<djs-droplet data-droplet="tracker" data-droplet-build="[^"]+" data-droplet-context="[^"]+"><script type="application\/text" data-droplet-payload="server">[^<]+<\/script><div style="display: contents" data-droplet-entry><\/div><\/djs-droplet>$/,
+    /^<djs-droplet data-droplet="tracker" data-droplet-build="[^"]+" data-droplet-context="[^"]+"><script type="application\/json" data-droplet-payload="server">[^<]+<\/script><div style="display: contents" data-droplet-entry><\/div><\/djs-droplet>$/,
   );
   // Nothing that runs: the one script is the server payload.
-  expect(html.match(/<script\b[^>]*>/g)).toEqual(['<script type="application/text" data-droplet-payload="server">']);
+  expect(html.match(/<script\b[^>]*>/g)).toEqual(['<script type="application/json" data-droplet-payload="server">']);
   expect(html).not.toContain("SCRIPT_MARKER");
 }
 

@@ -5,6 +5,7 @@ const base = {
   element: "djs-droplet",
   droplet: "hello",
   dropletData: "",
+  dataEncoding: "plain" as const,
   html: "<p>hi</p>",
 };
 
@@ -16,15 +17,21 @@ describe("dropletElement", () => {
     );
   });
 
-  it("inlines context and data payloads as text scripts", async () => {
-    const out = String(await dropletElement({ ...base, dropletContext: "Y3R4", dropletData: "ZGF0YQ==" }));
+  it("inlines context and data payloads as JSON scripts, as given", async () => {
+    const out = String(await dropletElement({ ...base, dropletContext: '{"props":{}}', dropletData: '{"data":"\\u003c&"}' }));
+    expect(out).toContain('<script type="application/json" data-droplet-payload="context">{"props":{}}</script>');
+    expect(out).toContain('<script type="application/json" data-droplet-payload="data">{"data":"\\u003c&"}</script>');
+  });
+
+  it("inlines them as text scripts under base64", async () => {
+    const out = String(await dropletElement({ ...base, dataEncoding: "base64", dropletContext: "Y3R4", dropletData: "ZGF0YQ==" }));
     expect(out).toContain('<script type="application/text" data-droplet-payload="context">Y3R4</script>');
     expect(out).toContain('<script type="application/text" data-droplet-payload="data">ZGF0YQ==</script>');
   });
 
   it("names the data payload server when asked, and writes one data payload only", async () => {
-    const out = String(await dropletElement({ ...base, dropletData: "ZGF0YQ==", dataPayload: "server" }));
-    expect(out).toContain('<script type="application/text" data-droplet-payload="server">ZGF0YQ==</script>');
+    const out = String(await dropletElement({ ...base, dropletData: "{}", dataPayload: "server" }));
+    expect(out).toContain('<script type="application/json" data-droplet-payload="server">{}</script>');
     expect(out).not.toContain('data-droplet-payload="data"');
   });
 

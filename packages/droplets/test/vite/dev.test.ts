@@ -226,4 +226,16 @@ describe("withDevContext", () => {
     });
     expect(body).toContain("note note");
   });
+
+  it("leaves a fragment that carries its context script alone, JSON or base64", async () => {
+    for (const [type, text] of [
+      ["application/json", '{"props":{}}'],
+      ["application/text", "eyJwcm9wcyI6e319"],
+    ]) {
+      const html = `<djs-droplet data-droplet="note"><script type="${type}" data-droplet-payload="context">${text}</script></djs-droplet>`;
+      const response = new Response(html, { headers: { "content-type": "text/html; charset=UTF-8" } });
+      const out = await withDevContext({ response, context: { host: "https://host.test/", props: { id: "7" } } });
+      expect(await out.text(), type).toBe(html);
+    }
+  });
 });

@@ -65,7 +65,7 @@ export async function withDevContext({ response, context }: WithDevContextInput)
   const carries =
     open === undefined ||
     open.includes(" data-droplet-context=") ||
-    html.startsWith('<script type="application/text" data-droplet-payload="context">', open.length);
+    /^<script type="application\/(?:json|text)" data-droplet-payload="context">/.test(html.slice(open.length));
   const json = JSON.stringify(context).replace(/</g, "\\u003c");
   const body = carries
     ? html
@@ -515,6 +515,7 @@ export function createDevApp({ server, state, runtime }: DevAppOptions): Droplet
     cors: config.cors,
     trustedOrigins: config.trustedOrigins,
     fragmentCacheControl: config.fragmentCacheControl,
+    fragmentDataEncoding: config.fragmentDataEncoding,
     csrf: config.csrf,
     limits: config.limits,
     render: config.render,

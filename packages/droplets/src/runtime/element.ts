@@ -1,5 +1,6 @@
 import { html, raw } from "hono/html";
 import type { HtmlEscapedString } from "hono/utils/html";
+import type { FragmentDataEncoding } from "../core/config.ts";
 
 export type DropletElementProps = {
   /** Tag name of the host element, from `config.element`. */
@@ -11,16 +12,18 @@ export type DropletElementProps = {
    */
   droplet: string;
   /**
-   * Base64 data envelope, inlined so hydration skips a round trip: under
+   * The data envelope, inlined so hydration skips a round trip: under
    * `dataPayload`, `"data"` (what the component gets, or the error) or
    * `"server"` (the server load's data, for the browser's `load`).
    */
   dropletData: string;
   /** The name `dropletData` goes under. Default `"data"`. */
   dataPayload?: "data" | "server" | undefined;
-  /** Base64 request context, for client-side refetches. */
+  /** How `dropletData` and `dropletContext` are written: escaped JSON (`"plain"`) or base64. */
+  dataEncoding: FragmentDataEncoding;
+  /** The request context, for client-side refetches. */
   dropletContext?: string;
-  /** Same payload as `dropletContext`, as an attribute, when no SSR happened. */
+  /** Same payload as `dropletContext`, base64 as an attribute, when no SSR happened. */
   contextAttr?: string | undefined;
   /**
    * A load failed: `html` and `dropletData` belong to `+error.*`, which the
@@ -42,13 +45,15 @@ export type DropletElementProps = {
 
 type Html = HtmlEscapedString | Promise<HtmlEscapedString>;
 
-type PayloadScriptInput = { name: "context" | "data" | "server"; payload: string };
+type PayloadScriptInput = { name: "context" | "data" | "server"; payload: string; encoding: FragmentDataEncoding };
 
-/** An inline payload, `<script data-droplet-payload="<name>">`: the one marker attribute names what it carries. */
-function payloadScript({ name, payload }: PayloadScriptInput): Html | string {
+const PAYLOAD_TYPES = { plain: "application/json", base64: "application/text" } as const;
+
+/** An inline payload, `<script data-droplet-payload="<name>">`: the one marker attribute names what it carries, `type` how. */
+function payloadScript({ name, payload, encoding }: PayloadScriptInput): Html | string {
   if (!payload) return "";
-  // Payloads are base64, so there is nothing for HTML escaping to change.
-  return html`<script type="application/text" data-droplet-payload="${name}">${raw(payload)}</script>`;
+  // Escaped JSON or base64: HTML escaping has nothing left to change, and would corrupt the JSON.
+  return html`<script type="${PAYLOAD_TYPES[encoding]}" data-droplet-payload="${name}">${raw(payload)}</script>`;
 }
 
 /**
@@ -67,8 +72,9 @@ export function dropletElement(props: DropletElementProps): Html {
     {
       name: "context",
       payload: props.dropletContext ?? "",
+      encoding: props.dataEncoding,
     },
-  )}${payloadScript({ name: props.dataPayload ?? "data", payload: props.dropletData })}${
+  )}${payloadScript({ name: props.dataPayload ?? "data", payload: props.dropletData, encoding: props.dataEncoding })}${
     props.stylesheet ? html`<link rel="stylesheet" href="${props.stylesheet}" data-droplet-style>` : ""
   }<div style="display: contents" data-droplet-entry>${raw(props.html)}</div></${tag}>`;
 }
