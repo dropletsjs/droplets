@@ -105,6 +105,7 @@ export function createInitialState(): PluginState {
       element: "djs-droplet",
       trustedOrigins: [],
       fragmentCacheControl: DEFAULTS.fragmentCacheControl,
+      fragmentDataEncoding: DEFAULTS.fragmentDataEncoding,
       publicCacheControl: DEFAULTS.publicCacheControl,
       csrf: { checkOrigin: true },
       limits: { ...DEFAULTS.limits },
