@@ -66,8 +66,8 @@ default tag name):
 
 ```html
 <djs-droplet data-droplet="hello" data-droplet-build="36a187" data-droplet-render="q2Vb0kRZ8mT1xYc3">
-  <script type="application/text" data-droplet-payload="context">eyJob3N0Ijoi…</script>
-  <script type="application/text" data-droplet-payload="data">eyJkYXRhIjp7…</script>
+  <script type="application/json" data-droplet-payload="context">{"host":"https://shop.example/","props":{"who":"Ana"}}</script>
+  <script type="application/json" data-droplet-payload="data">{"data":{"greeting":"Hello Ana!"}}</script>
   <link rel="stylesheet" href="https://drops.example.com/droplets/hello/style.css?c=36a187" data-droplet-style>
   <div style="display: contents" data-droplet-entry>
     <h1>Hello Ana!</h1>
@@ -82,11 +82,21 @@ default tag name):
 | `data-droplet-render` | The id of this server render, for engines that key hydration by it. |
 | `data-droplet-error` | Present when the markup is the error page. |
 | `data-droplet-context` | The context as an attribute, when there is no inline `data-droplet-payload="context"`: a fragment without server markup (`ssr = false`, `?noSSR`, `?clientOnly`). Absent for droplets that never hydrate. |
-| `data-droplet-payload="context"` | Base64 JSON `{ host, props }`, after the props schema: where it renders, and its props. Sent back when the browser needs `_data`. Present whenever the fragment has server markup, a prerendered render of an `ssr = false` droplet included; absent for droplets that never hydrate. |
-| `data-droplet-payload="data"` | Base64 JSON envelope, `{ "data": … }` or `{ "error": … }`, with `"transported"` when the data holds [transported values](#transported-values). `data` is what the component gets: the result of `+droplet.ts`'s `load` on the server, or the server load's data for a droplet without one. The browser hydrates with it as it is and runs no `load`. Absent for droplets that never hydrate and for `clientOnly`; the error is always here. |
-| `data-droplet-payload="server"` | Base64 JSON envelope, `{ "server": … }`, with `"transported"` as above: the server load's data, when the server did not run `+droplet.ts`'s `load` (`ssr = false`, `?noSSR`, a stored render under `rerunLoad`) or [`render.rerunLoad`](/guides/configuration/#where-load-runs) is `true`. The browser runs `load` over it before the component renders. A fragment carries one of the two data payloads, never both. |
+| `data-droplet-payload="context"` | JSON or base64 JSON by `type` (see below), `{ host, props }`, after the props schema: where it renders, and its props. Sent back when the browser needs `_data`. Present whenever the fragment has server markup, a prerendered render of an `ssr = false` droplet included; absent for droplets that never hydrate. |
+| `data-droplet-payload="data"` | JSON or base64 JSON by `type`, an envelope: `{ "data": … }` or `{ "error": … }`, with `"transported"` when the data holds [transported values](#transported-values). `data` is what the component gets: the result of `+droplet.ts`'s `load` on the server, or the server load's data for a droplet without one. The browser hydrates with it as it is and runs no `load`. Absent for droplets that never hydrate and for `clientOnly`; the error is always here. |
+| `data-droplet-payload="server"` | JSON or base64 JSON by `type`, an envelope: `{ "server": … }`, with `"transported"` as above: the server load's data, when the server did not run `+droplet.ts`'s `load` (`ssr = false`, `?noSSR`, a stored render under `rerunLoad`) or [`render.rerunLoad`](/guides/configuration/#where-load-runs) is `true`. The browser runs `load` over it before the component renders. A fragment carries one of the two data payloads, never both. |
 | `link[data-droplet-style]` | The droplet's `style.css`, inside the element, ahead of its markup, so the markup never shows unstyled and nothing goes into the host's `<head>`. Absent when the droplet has no styles. |
 | `[data-droplet-entry]` | The server-rendered markup. The browser hydrates it in place. |
+
+Each payload script says how it is written in its `type`, as
+[`fragmentDataEncoding`](/guides/configuration/#options) chose:
+`application/json` holds the JSON as text, with every `<`, `>`, `&`, U+2028
+and U+2029 written as a `\u003c`-style escape, so nothing in the data ends
+the script and the text parses as JSON as it is; `application/text` holds
+base64 of the UTF-8 JSON. `/index.js` reads both, whatever the server's
+setting; a payload of any other `type`, or one that does not parse, is
+logged as [`inline-payload-unreadable`](/errors/inline-payload-unreadable/)
+and the next place is read. `data-droplet-context` is base64 JSON either way.
 
 A droplet with `hydrate = false` carries its markup alone: no
 `data-droplet-payload` and no `data-droplet-context`. An enhanced form in it

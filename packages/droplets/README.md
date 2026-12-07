@@ -125,7 +125,10 @@ export const load = ({ props }: LoadEvent) => {
   load and needs no second request. With `ssr = false`, `?noSSR` or
   `render.rerunLoad` true, a droplet with a `+droplet.ts` load gets the server
   data as `data-droplet-payload="server"` and the browser runs `load` on it.
-  A fragment never carries both. A load's promises, at any depth of plain
+  A fragment never carries both. Payloads are JSON as text
+  (`type="application/json"`, `<`, `>`, `&`, U+2028 and U+2029 escaped), or
+  base64 JSON (`type="application/text"`) with
+  `fragmentDataEncoding: "base64"`; `/index.js` reads either. A load's promises, at any depth of plain
   objects and arrays, are settled before the server render and reach the
   component as fulfilled promises (`status`, `value`), at hydrate and after
   `_data` too; a droplet mounted from scratch gets `data` as a promise.

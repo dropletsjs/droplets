@@ -47,6 +47,8 @@ export default config({
   // Fragments and _data: "private, no-store, no-transform" by default; false sends none.
   // no-transform is added to whatever they send.
   fragmentCacheControl: "private, no-store, no-transform",
+  // Fragments' inline payloads: "plain" JSON by default; "base64" for a host that rewrites inline scripts.
+  fragmentDataEncoding: "plain",
   // public/ at /assets/public/*: "no-cache" (revalidated, ETag) by default; false sends none.
   publicCacheControl: "no-cache",
 
@@ -76,6 +78,7 @@ export default config({
 | `trustedOrigins` | `[]` | Origins, besides this server's own, that you trust: their pages may post forms and receive redirects, and a location header may name them. `"*"` trusts any origin to post. `DROPLETS_TRUSTED_ORIGINS` adds more at runtime. See [Trusted origins](#trusted-origins). |
 | `csrf.checkOrigin` | `true` | Answer `403` to a cross-site form submission (form-urlencoded, multipart or `text/plain` body, or none at all with an `Origin`) to `/droplets/*` or `/api/*` from an origin that is not trusted. `false` turns the check off. |
 | `fragmentCacheControl` | `"private, no-store, no-transform"` | The default `Cache-Control` of fragments and `_data`, when neither the droplet's load ([`setHeaders`](/guides/server/#setheaders)) nor `handle` set one, and of the [prerender files](/guides/prerendering/#static-files). `false` sends none of it. Whatever the value, the answer carries `no-transform`: the framework adds it when it is missing (to this value, a load's, `handle`'s, an error answer's) and never twice, so no proxy rewrites a fragment. See [Caching](/guides/security/#caching) and [HTML rewriters](/guides/deployment/#html-rewriters-and-no-transform). |
+| `fragmentDataEncoding` | `"plain"` | How a fragment writes its inline payloads, the `<script data-droplet-payload>` of the context, the data and the server data. `"plain"`: the JSON as text, `type="application/json"`, with `<`, `>`, `&`, U+2028 and U+2029 written as `\u003c`-style escapes, so nothing in the data can end the script or open a comment, and the JSON parses as it is. `"base64"`: base64 of the same JSON, `type="application/text"`, about a third bigger; pick it when a host, CMS filter or HTML optimizer between the server and the page rewrites the text of inline scripts (minifies, re-encodes or "fixes" it). The browser reads both whatever this says, so a fragment cached from another build or setting still hydrates. A prerendered fragment is written with the build's value. The `data-droplet-context` attribute and the `x-droplet-props` header stay base64 either way. `"plain"` or `"base64"`; anything else fails the build. See [The HTTP contract](/integrate/http-contract/#the-fragment). |
 | `publicCacheControl` | `"no-cache"` | The `Cache-Control` of `public/`, served at `/assets/public/*` in a build, on every adapter. Its files keep their names, so by default the browser revalidates them each time (an `ETag`, `304`). A string replaces it (`"public, max-age=3600"`), `false` sends none; the `ETag` and `304` stay. Hashed files, `/index.js` and `/env.js` keep their own. See [Caching](/guides/security/#caching). |
 | `limits.json` | 1 MB | Largest JSON body, in bytes: render requests and `+server.ts`. Bigger answers `413`. |
 | `limits.form` | 1 MB | Largest form-urlencoded or `text/plain` body. |
