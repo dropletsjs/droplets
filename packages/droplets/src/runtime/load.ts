@@ -224,6 +224,12 @@ async function settleTree({ node, lever, stamp, depth, ancestors }: SettleNodeIn
     // Defined, not assigned: an own `__proto__` key stays a key.
     Object.defineProperty(copy, key, { value: values[index], writable: true, enumerable: true, configurable: true });
   });
+  // Carried over so the encoder sees them and refuses.
+  const symbols = node as Record<symbol, unknown>;
+  for (const key of Object.getOwnPropertySymbols(symbols)) {
+    if (!Object.prototype.propertyIsEnumerable.call(symbols, key)) continue;
+    Object.defineProperty(copy, key, { value: symbols[key], writable: true, enumerable: true, configurable: true });
+  }
   return { value: copy };
 }
 

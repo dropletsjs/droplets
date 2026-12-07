@@ -107,8 +107,8 @@ export type EncodePayloadInput = {
  * `value` in its wire form: a fresh JSON tree, and where its transported
  * values are, inner ones first. Throws `PayloadContractError` naming the
  * path for anything the contract refuses: a cycle (shared references are
- * copied, not refused), a function or a symbol, a class instance no
- * transport takes, a promise `settle()` did not settle (a settled one goes
+ * copied, not refused), a function or a symbol, an object with a symbol
+ * key, a class instance no transport takes, a promise `settle()` did not settle (a settled one goes
  * as its id, its value in `settled`), `undefined` or a hole in an array, a
  * non-finite number or an invalid `Date`, an own `toJSON`, nesting past 64
  * levels. An `undefined` property and an own `__proto__` key are left out;
@@ -210,6 +210,9 @@ export function encodePayload({ value, what, droplet, transports = [] }: EncodeP
   function plain(object: Record<string, unknown>, depth: number): Record<string, unknown> {
     if (Object.hasOwn(object, "toJSON") && typeof object["toJSON"] === "function") {
       return refuse("an object with its own toJSON");
+    }
+    if (Object.getOwnPropertySymbols(object).some((key) => Object.prototype.propertyIsEnumerable.call(object, key))) {
+      return refuse("an object with a symbol key");
     }
     const copy: Record<string, unknown> = {};
     for (const key of Object.keys(object)) {
