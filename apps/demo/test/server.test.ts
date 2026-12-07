@@ -75,8 +75,8 @@ async function postWatched(path: string) {
 }
 
 const payload = (html: string, name: "data" | "server" | "context") => {
-  const encoded = html.match(new RegExp(`data-droplet-payload="${name}">([^<]+)<`))?.[1];
-  return encoded ? JSON.parse(Buffer.from(encoded, "base64").toString("utf8")) : undefined;
+  const text = html.match(new RegExp(`data-droplet-payload="${name}">([^<]+)<`))?.[1];
+  return text ? JSON.parse(text) : undefined;
 };
 
 describe("the droplets", () => {
