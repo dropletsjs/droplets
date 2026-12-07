@@ -192,6 +192,7 @@ export async function prerender({ state, ssrEntry }: PrerenderInput): Promise<Pr
     renders: root.dir,
     styles: Object.fromEntries(Object.entries(manifest.droplets ?? {}).map(([id, entry]) => [id, entry.css ?? []])),
     fragmentCacheControl: state.config.fragmentCacheControl,
+    fragmentDataEncoding: state.config.fragmentDataEncoding,
     rerunLoad: state.config.render.rerunLoad,
     errorFormat: state.config.errorFormat,
   };

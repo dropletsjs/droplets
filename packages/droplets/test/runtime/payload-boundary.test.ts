@@ -56,8 +56,7 @@ function boundaryApp(seen: Seen, overrides: Partial<DropletsAppOptions> = {}) {
   });
 }
 
-const decode = (b64: string) => JSON.parse(Buffer.from(b64, "base64").toString("utf8")) as Record<string, unknown>;
-const envelopeOf = (html: string) => decode(html.match(/data-droplet-payload="data">([^<]*)</)?.[1] ?? "");
+const envelopeOf = (html: string) => JSON.parse(html.match(/data-droplet-payload="data">([^<]*)</)?.[1] ?? "") as Record<string, unknown>;
 
 describe("the server decodes nothing a request carries", () => {
   afterEach(() => {

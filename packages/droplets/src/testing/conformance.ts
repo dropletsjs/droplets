@@ -185,8 +185,9 @@ type PayloadInput = { html: string; payload: "data" | "server" | "context" };
 
 /** The inline payload of a fragment (`data-droplet-payload="data"`, `"server"` or `"context"`), decoded; `undefined` when absent. */
 function payload({ html, payload }: PayloadInput): unknown {
-  const match = html.match(new RegExp(`data-droplet-payload="${payload}">([^<]+)<`))?.[1];
-  return match ? JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(match), (c) => c.charCodeAt(0)))) : undefined;
+  const [, type, text] = html.match(new RegExp(`<script type="([^"]+)" data-droplet-payload="${payload}">([^<]+)<`)) ?? [];
+  if (text === undefined) return undefined;
+  return JSON.parse(type === "application/text" ? new TextDecoder().decode(Uint8Array.from(atob(text), (c) => c.charCodeAt(0))) : text);
 }
 
 type ActionOfInput = { html: string; testid: string };

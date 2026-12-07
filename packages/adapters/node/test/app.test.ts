@@ -8,14 +8,14 @@ import { buildFixture, FIXTURE_ROOT } from "./build-fixture.ts";
 
 const outDir = resolve(FIXTURE_ROOT, "dist-node-app");
 
-type DecodeInput = { base64: string };
+type DecodeInput = { text: string };
 
 type FormInput = { origin: string };
 
 const IMMUTABLE = "public, max-age=2592000, immutable";
 
-function decode({ base64 }: DecodeInput): Record<string, unknown> {
-  return JSON.parse(Buffer.from(base64, "base64").toString("utf8")) as Record<string, unknown>;
+function decode({ text }: DecodeInput): Record<string, unknown> {
+  return JSON.parse(text) as Record<string, unknown>;
 }
 
 function form({ origin }: FormInput): RequestInit {
@@ -47,7 +47,7 @@ describe("createNodeServerApp", () => {
     expect(html.startsWith('<test-droplet data-droplet="hello"')).toBe(true);
     const data = html.match(/data-droplet-payload="data">([^<]+)</)?.[1];
     // Runtime secrets come from process.env in production; .env is a build input.
-    expect(data && (decode({ base64: data }) as { data: unknown }).data).toMatchObject({
+    expect(data && (decode({ text: data }) as { data: unknown }).data).toMatchObject({
       who: "Node",
       hooked: true,
       secret: null,
@@ -63,7 +63,7 @@ describe("createNodeServerApp", () => {
     expect(docs).toContain("<p>drops.test</p>");
     const docsData = docs.match(/data-droplet-payload="data">([^<]+)</)?.[1];
     // Stored without a host: the token, replaced by this request's host.
-    expect(docsData && decode({ base64: docsData })).toEqual({
+    expect(docsData && decode({ text: docsData })).toEqual({
       data: { page: 2, title: "Page 2", building: true, hooked: true, home: "http://drops.test/home" },
     });
     // ...server-only: never in the public client build, never served.
@@ -321,7 +321,7 @@ describe("createNodeServerApp", () => {
       const app = await createNodeServerApp(paths, resolveConfig({ element: "test-droplet" }));
       const html = await (await app.request("/droplets/hello")).text();
       const data = html.match(/data-droplet-payload="data">([^<]+)</)?.[1];
-      expect(data && (decode({ base64: data }) as { data: unknown }).data).toMatchObject({ secret: "from-process" });
+      expect(data && (decode({ text: data }) as { data: unknown }).data).toMatchObject({ secret: "from-process" });
     } finally {
       delete process.env["FIXTURE_SECRET"];
     }

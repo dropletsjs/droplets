@@ -69,7 +69,7 @@ function fakeApp({ routes = {}, overrides = {} }: FakeAppInput = {}) {
 /** The `serverData` of a fragment: what the load's `event.fetch` answered. */
 function fetched(html: string): { status: number; body: string } {
   const match = html.match(/data-droplet-payload="data">([^<]+)</)?.[1];
-  const envelope = match ? (JSON.parse(Buffer.from(match, "base64").toString()) as { data: { status: number; body: string } }) : undefined;
+  const envelope = match ? (JSON.parse(match) as { data: { status: number; body: string } }) : undefined;
   if (!envelope) throw new Error("no data in the fragment");
   return envelope.data;
 }

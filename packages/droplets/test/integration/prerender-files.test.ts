@@ -249,7 +249,7 @@ describe("prerender files, with location and host fixed", () => {
     const server = `${LOAD}export const entries = () => [{ props: { page: 4 }, file: "four" }];\n`;
     const payloadOf = (html: string, name: string) => {
       const match = html.match(new RegExp(`data-droplet-payload="${name}">([^<]+)<`))?.[1];
-      return match ? JSON.parse(Buffer.from(match, "base64").toString()) : undefined;
+      return match ? JSON.parse(match) : undefined;
     };
     const fixed = { location: "https://cdn.test/mfe", host: "https://shop.test" };
     for (const rerunLoad of [false, true]) {
@@ -273,6 +273,21 @@ describe("prerender files, with location and host fixed", () => {
       expect(records.filter((record) => typeof record.html === "string")).toHaveLength(1);
       expect(records.some((record) => "loadResult" in record)).toBe(!rerunLoad);
     }
+  }, 120_000);
+
+  it('writes the payloads with the build\'s fragmentDataEncoding: base64 under "base64", as the server answers', async () => {
+    const server = `${LOAD}export const entries = () => [{ props: { page: 4 }, file: "four" }];\n`;
+    const fixed = { location: "https://cdn.test/mfe", host: "https://shop.test", fragmentDataEncoding: "base64" as const };
+    const root = await project({ server, config: `export default ${JSON.stringify(fixed)};\n` });
+    await build({ root });
+    const file = await fileText({ root, path: "page/four.html" });
+    const [, data] = file.match(/<script type="application\/text" data-droplet-payload="data">([^<]+)</) ?? [];
+    expect(JSON.parse(Buffer.from(data ?? "", "base64").toString("utf8"))).toEqual({
+      data: { page: 4, home: "https://cdn.test/mfe/api/x" },
+    });
+    expect(file).not.toContain("application/json");
+    const renders = join(root, "dist/server/_prerendered");
+    expect(file).toBe(await serverAnswer({ root, renders, config: fixed, props: { page: 4 } }));
   }, 120_000);
 
   it("removes the files of the build before: a file no entry names any more is gone", async () => {

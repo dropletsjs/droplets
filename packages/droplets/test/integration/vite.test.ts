@@ -185,7 +185,7 @@ describe("vite build", () => {
     // `load`'s result, `title` included: the component hydrates with it as it is.
     const dataOf = (html: string) => {
       const match = html.match(/data-droplet-payload="data">([^<]+)</)?.[1];
-      return match ? JSON.parse(Buffer.from(match, "base64").toString()) : undefined;
+      return match ? JSON.parse(match) : undefined;
     };
 
     const stored = await (await post({ props: { page: "2" } })).text();
@@ -462,7 +462,7 @@ describe("vite dev", () => {
     expect(html).toContain("Hello Dev!");
     expect(html).not.toContain("data-droplet-location");
     const data = html.match(/data-droplet-payload="data">([^<]+)</)?.[1];
-    expect(data && JSON.parse(Buffer.from(data, "base64").toString())).toMatchObject({
+    expect(data && JSON.parse(data)).toMatchObject({
       data: {
         who: "Dev",
         hooked: true,
@@ -481,7 +481,7 @@ describe("vite dev", () => {
     const res = await fetch(`${origin}/droplets/hello?who=fetched`, { headers: { cookie: "session=ana" } });
     expect(res.status).toBe(200);
     const data = (await res.text()).match(/data-droplet-payload="data">([^<]+)</)?.[1];
-    expect(data && JSON.parse(Buffer.from(data, "base64").toString())).toMatchObject({
+    expect(data && JSON.parse(data)).toMatchObject({
       data: { who: "fetched", fetched: { url: `${origin}/api/whoami?from=hello`, hooked: true, cookie: "session=ana" } },
     });
   });
@@ -499,7 +499,7 @@ describe("vite dev", () => {
     expect(html).not.toContain("hunter2");
     // Inline: what left the server, before the handleError of +droplet.ts.
     const data = html.match(/data-droplet-payload="data">([^<]+)</)?.[1];
-    expect(data && JSON.parse(Buffer.from(data, "base64").toString())).toEqual({
+    expect(data && JSON.parse(data)).toEqual({
       error: { message: "Sorry, ref 42" },
     });
 
@@ -555,7 +555,7 @@ describe("vite dev", () => {
     const render = bare.match(/data-droplet-render="([^"]+)"/)?.[1] ?? expect.unreachable("the render attribute");
     const prefix = `test-droplet:${build}:bare`;
     const inline = bare.match(/data-droplet-payload="data">([^<]+)</)?.[1];
-    expect(inline && JSON.parse(Buffer.from(inline, "base64").toString())).toEqual(wire(prefix, render));
+    expect(inline && JSON.parse(inline)).toEqual(wire(prefix, render));
     const answer = (await (
       await fetch(`${origin}/droplets/bare/_data`, {
         method: "POST",
@@ -711,7 +711,7 @@ describe("vite dev", () => {
     expect(html).toContain("<h1>Page 2</h1>");
     expect(html).toContain(`<p>${new URL(origin).host}</p>`);
     const context = html.match(/data-droplet-payload="context">([^<]+)</)?.[1];
-    expect(context && JSON.parse(Buffer.from(context, "base64").toString()).props).toEqual({ page: 2 });
+    expect(context && JSON.parse(context).props).toEqual({ page: 2 });
 
     const refused = await fetch(`${origin}/droplets/docs?page=x`);
     expect(refused.status).toBe(400);

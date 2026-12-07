@@ -14,12 +14,7 @@ export type UnrenderedInput = { html: string };
 export function unrendered({ html }: UnrenderedInput): string {
   const render = / data-droplet-render="([^"]+)"/.exec(html)?.[1];
   if (!render) return html;
-  return html
-    .replace(
-      /(data-droplet-payload="(?:data|server)">)([^<]+)</g,
-      (_all, open: string, body: string) => `${open}${Buffer.from(body, "base64").toString().replaceAll(render, "R")}<`,
-    )
-    .replaceAll(render, "R");
+  return html.replaceAll(render, "R");
 }
 
 /** happy-dom, where a `<link rel="stylesheet">` the element appends must not throw. */

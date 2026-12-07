@@ -19,7 +19,7 @@ export const INLINE_PAYLOAD_UNREADABLE = {
   code: "inline-payload-unreadable",
   level: "error",
   what: ({ selector }: { selector: string }) => `failed to parse ${selector}; the error follows`,
-  fix: "paste the fragment exactly as the droplets server answered it; its inline payloads are base64 JSON the host must not change",
+  fix: 'paste the fragment exactly as the droplets server answered it; its inline payloads are JSON (or base64 JSON) the host must not change; if the host rewrites inline script text, set fragmentDataEncoding: "base64"',
 } satisfies AnyMessage;
 
 export const CONTEXT_ATTRIBUTE_UNREADABLE = {
@@ -246,7 +246,7 @@ export const BROWSER_PAGES: ErrorPages = {
     when: "In the browser, when the element imports a droplet's client.js to hydrate or mount it and the import fails.",
   },
   "inline-payload-unreadable": {
-    when: "In the browser, when the element reads a fragment's inline payload (the context or the data script) and it is not the base64 JSON the server wrote.",
+    when: "In the browser, when the element reads a fragment's inline payload (the context or the data script) and it is not what the server wrote: JSON under type application/json, base64 JSON under application/text, and no other type.",
   },
   "context-attribute-unreadable": {
     when: "In the browser, when the element reads data-droplet-context and it is not the base64 JSON the server wrote. The element reads data-droplet-props next.",

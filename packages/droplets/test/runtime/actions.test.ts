@@ -19,11 +19,10 @@ import { devHandleError } from "../../src/vite/dev.ts";
 
 const ORIGIN = "http://drops.test";
 
-const decode = (b64: string) => JSON.parse(Buffer.from(b64, "base64").toString("utf8")) as unknown;
 /** The inline `{ data, form }` envelope of a fragment. */
 const envelope = (html: string): unknown => {
-  const match = html.match(/<script type="application\/text" data-droplet-payload="data">([^<]*)<\/script>/);
-  return match?.[1] ? decode(match[1]) : undefined;
+  const match = html.match(/<script type="application\/json" data-droplet-payload="data">([^<]*)<\/script>/);
+  return match?.[1] ? (JSON.parse(match[1]) as unknown) : undefined;
 };
 
 /** The default action of `guestbook`: a name, or a 422. */

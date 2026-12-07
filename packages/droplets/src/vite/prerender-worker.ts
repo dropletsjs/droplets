@@ -14,6 +14,7 @@ import { createDropletsApp, type DropletsApp } from "../runtime/app.ts";
 import { createDevLog } from "../runtime/dev-log.ts";
 import { setRuntimeEnv } from "../runtime/env-store.ts";
 import type { SsrModule } from "../server/app.ts";
+import type { FragmentDataEncoding } from "../core/config.ts";
 import { PRERENDER_FILE_RENDER_MISSING, SSR_BUNDLE_CANNOT_PRERENDER } from "../errors/build.ts";
 import { dropletsError, type ErrorFormat } from "../errors/format.ts";
 import { createPrerenderedLoader } from "../server/prerendered.ts";
@@ -35,13 +36,27 @@ export type PrerenderWorkerData = {
   styles: Record<string, string[]>;
   /** `fragmentCacheControl` of the config, as the server answers with it. */
   fragmentCacheControl: string | false;
+  /** `fragmentDataEncoding` of the config: how a file's inline payloads are written. */
+  fragmentDataEncoding: FragmentDataEncoding;
   /** `render.rerunLoad` of the config: which data payload a render puts in its HTML. */
   rerunLoad: boolean;
   errorFormat: ErrorFormat;
 };
 
-const { ssrEntry, element, buildHash, location, host, env, renders, styles, fragmentCacheControl, rerunLoad, errorFormat } =
-  workerData as PrerenderWorkerData;
+const {
+  ssrEntry,
+  element,
+  buildHash,
+  location,
+  host,
+  env,
+  renders,
+  styles,
+  fragmentCacheControl,
+  fragmentDataEncoding,
+  rerunLoad,
+  errorFormat,
+} = workerData as PrerenderWorkerData;
 
 (globalThis as { [BUILDING]?: boolean })[BUILDING] = true;
 setRuntimeEnv(env);
@@ -68,6 +83,7 @@ const app = createDropletsApp({
   ...(ssr.tokens === undefined ? {} : { tokens: ssr.tokens }),
   ...(ssr.encodePayload ? { encodePayload: ssr.encodePayload } : {}),
   building: true,
+  fragmentDataEncoding,
   render: { timeout: Number.POSITIVE_INFINITY, rerunLoad },
   location,
   // An entry without `host` renders for this one: the app knows it.
@@ -104,6 +120,7 @@ function servingApp(): DropletsApp {
     location,
     host,
     fragmentCacheControl,
+    fragmentDataEncoding,
     render: { timeout: Number.POSITIVE_INFINITY, rerunLoad },
   });
   return serving;
