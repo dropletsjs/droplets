@@ -137,6 +137,37 @@ describe("nginx pastes a 504 fragment as it pastes a 500", () => {
   });
 });
 
+/**
+ * auth_request passes a 2xx, a 401 and a 403 on and makes every other status a 500, so each
+ * status the product fragment answers before rendering is mapped: a 400 for props its schema
+ * refuses (a malformed `v`), a 404 for an unknown slug, a 3xx for an old `v`.
+ */
+describe("nginx's product check maps every answer auth_request would make a 500", () => {
+  const conf = readFileSync(join(hosts, "nginx/nginx.conf"), "utf8");
+  const check = /location = \/_product-check \{([\s\S]*?)\n {2}\}/.exec(conf)?.[1] ?? "";
+  const mapped = new Map(
+    [...check.matchAll(/^\s*error_page ([\d ]+)= (@[\w-]+);/gm)].flatMap(
+      ([, codes, target]) =>
+        codes
+          ?.trim()
+          .split(/\s+/)
+          .map((status) => [Number(status), target] as const) ?? [],
+    ),
+  );
+  const returns = (target: string | undefined) =>
+    Number(new RegExp(`location ${target} \\{\\s*return (\\d+)`).exec(conf)?.[1] ?? Number.NaN);
+
+  it.each([400, 404, 301, 302, 303, 307, 308])("%i", (status) => {
+    expect(check).toMatch(/^\s*proxy_intercept_errors on;/m);
+    const answer = returns(mapped.get(status));
+    expect(answer === 401 || answer === 403 || (answer >= 200 && answer < 300), `${status} → ${mapped.get(status)} → ${answer}`).toBe(true);
+  });
+
+  it("lets the page go ahead for a 400, so the fragment's own answer stands", () => {
+    expect(returns(mapped.get(400))).toBe(204);
+  });
+});
+
 describe("htmx swaps a 2xx alone, so a 500 and a 504 both get its note", () => {
   const shop = readFileSync(join(hosts, "htmx/html/shop.js"), "utf8");
 
