@@ -15,7 +15,7 @@ packages:
 # (packages/create-droplets/versions.ts).
 catalog:
   "@biomejs/biome": 2.6.9
-  "@playwright/test": 1.65.1
+  "@playwright/test": 1.65.2
   "@tailwindcss/vite": ^4.3.4
   "@types/node": ^22.20.5
   "@types/react": ^19.3.0
@@ -24,7 +24,7 @@ catalog:
   svelte-check: ^4.7.8
   tailwindcss: ^4.3.4
   # Builds the published packages (packages/shared).
-  tsdown: 0.23.7
+  tsdown: 0.23.8
   typescript: ^6.0.3
   vite: ^8.3.5
   vitest: ^5.1.0
