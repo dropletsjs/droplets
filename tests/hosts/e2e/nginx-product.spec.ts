@@ -17,13 +17,16 @@ test("the product page answers what the shop answers, never a 500", async ({ bro
   const slug = PRODUCT_LINK.exec(gallery)?.[1];
   expect(slug, "a product link on the gallery").toBeDefined();
 
-  // A malformed `v`: the shop refuses the props (400), the page goes ahead.
+  // A malformed `v` is dropped, as if the link had none: the page for a known slug, a 404 otherwise.
   const malformed = await get(`/product/${slug}?v=abc`);
   expect(malformed.status()).toBe(200);
-  expect(await malformed.text()).toContain('<p class="shop-unavailable">');
+  expect(await malformed.text()).not.toContain('<p class="shop-unavailable">');
   const unknownMalformed = await get("/product/no-such-thing?v=abc");
-  expect(unknownMalformed.status()).not.toBe(500);
+  expect(unknownMalformed.status()).toBe(404);
   expect(await unknownMalformed.text()).toContain("This product does not exist.");
+
+  // A slug past the shop's 80 characters: its 400 lets the page go ahead.
+  expect((await get(`/product/${"a".repeat(81)}`)).status()).not.toBe(500);
 
   // The other answers stay as they were.
   expect((await get("/product/no-such-thing")).status()).toBe(404);

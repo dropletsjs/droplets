@@ -65,8 +65,9 @@ two tools, no code:
   `/droplets/product-page/_data?slug=` into an SSI variable and picks them
   out with named captures. An `auth_request` to the product fragment runs
   first: an unknown product answers 404, an old `v` a 302 to the page
-  without it. A `v` the shop refuses (400) lets the page go ahead, so
-  `auth_request` never turns it into a 500.
+  without it. A malformed `v` is dropped, as if the link had none. Props
+  the shop still refuses (400) let the page go ahead, so `auth_request`
+  never turns them into a 500.
 - `/index.js`, `/env.js`, `/index.css`, `/droplets/*`, `/assets/*` and `/api/*` are proxied with
   `x-droplet-location` set to the shop's public URL and the forwarded
   headers cleared, so the login's `Set-Cookie` and `303`, the cart cookie
@@ -142,39 +143,40 @@ hydrates through the proxy (needs Docker).
 - Basic proxy: `/index.js`, `/env.js`, `/index.css` (the names anchored: `/index.jsx` is a page), `/droplets/*`, `/assets/*`, `/api/*` go to the droplets server. `nginx.conf:40`, `nginx.conf:41`
 - Basic proxy sends `x-droplet-location: ${DROPLETS_PUBLIC_URL}` and clears `Forwarded` and `X-Forwarded-Host`/`-Proto`/`-Prefix`. `nginx.conf:43`, `nginx.conf:47`
 - Basic proxy clears `Accept-Encoding`, so an SSI include of a fragment comes back plain HTML, never gzip. `nginx.conf:49`
-- Shop server listens on 8081 with `absolute_redirect off`. `nginx.conf:83`, `nginx.conf:85`
-- Shop `/` answers 302 to `/gallery`. `nginx.conf:95`
-- Shop pages `/gallery`, `/login`, `/admin` are SSI rewrites to `gallery.html`, `login.html`, `admin.html`. `nginx.conf:99`, `nginx.conf:160`, `nginx.conf:164`
-- Shop product slug pattern is `[a-z0-9]+(?:-[a-z0-9]+)*`. `nginx.conf:109`
-- Shop product check: `auth_request /_product-check` asks the `product-page` fragment first. `nginx.conf:115`, `nginx.conf:126`
-- Shop product check: a 404 becomes 401, then `not-found.html` as 404. `nginx.conf:116`, `nginx.conf:139`, `nginx.conf:147`
-- Shop product check: a redirect (old `v`) becomes 403, then a 302 to the page without `v`. `nginx.conf:117`, `nginx.conf:140`, `nginx.conf:156`
-- Shop product check: a 400 (props the shop refuses, such as a malformed `v`) becomes 204, so the page renders and the product fragment's own answer stands; `auth_request` would make it a 500. `nginx.conf:144`, `nginx.conf:150`
-- Shop product check sends no `Cookie` and no body, and the page as `Referer` (`${SHOP_PUBLIC_URL}$request_uri`): the shop redirects an old `v` only for a page it knows. `nginx.conf:127`, `nginx.conf:129`, `nginx.conf:131`
-- Shop `v` query param is split off by `map` blocks into `$shop_page_v` and `$shop_query_without_v`. `nginx.conf:54`, `nginx.conf:64`
-- Shop product `_data` read is kept in an SSI variable, room 64k (`subrequest_output_buffer_size`). `nginx.conf:90`, `shop/product.html:1`
+- Shop server listens on 8081 with `absolute_redirect off`. `nginx.conf:85`, `nginx.conf:87`
+- Shop `/` answers 302 to `/gallery`. `nginx.conf:97`
+- Shop pages `/gallery`, `/login`, `/admin` are SSI rewrites to `gallery.html`, `login.html`, `admin.html`. `nginx.conf:101`, `nginx.conf:162`, `nginx.conf:166`
+- Shop product slug pattern is `[a-z0-9]+(?:-[a-z0-9]+)*`. `nginx.conf:111`
+- Shop product check: `auth_request /_product-check` asks the `product-page` fragment first. `nginx.conf:117`, `nginx.conf:128`
+- Shop product check: a 404 becomes 401, then `not-found.html` as 404. `nginx.conf:118`, `nginx.conf:141`, `nginx.conf:149`
+- Shop product check: a redirect (old `v`) becomes 403, then a 302 to the page without `v`. `nginx.conf:119`, `nginx.conf:142`, `nginx.conf:158`
+- Shop product check: a 400 (props the shop refuses, such as a slug past its 80 characters) becomes 204, so the page renders and the product fragment's own answer stands; `auth_request` would make it a 500. `nginx.conf:146`, `nginx.conf:152`
+- Shop product check sends no `Cookie` and no body, and the page as `Referer` (`${SHOP_PUBLIC_URL}$request_uri`): the shop redirects an old `v` only for a page it knows. `nginx.conf:129`, `nginx.conf:131`, `nginx.conf:133`
+- Shop `v` query param is split off by `map` blocks into `$shop_page_v` and `$shop_query_without_v`. `nginx.conf:54`, `nginx.conf:66`
+- Shop `v` reaches the product fragment and the check only in the shop's `PAGE_VERSION` form, `^[0-9a-f]{10}$` (`examples/shop/src/lib/schemas.ts`); a malformed `v` is dropped, so an unknown slug with one is a 404 and a known slug the page. `nginx.conf:56`, `nginx.conf:58`, `nginx.conf:59`
+- Shop product `_data` read is kept in an SSI variable, room 64k (`subrequest_output_buffer_size`). `nginx.conf:92`, `shop/product.html:1`
 - Shop product id, name and category come from named captures on the `_data` JSON. `shop/product.html:2`
 - Shop product name and category are echoed with `encoding="entity"` or `encoding="url"`. `shop/product.html:5`, `shop/product.html:13`
-- Shop any other path answers 404. `nginx.conf:173`
-- Shop proxy: `/index.js`, `/env.js`, `/index.css` (the names anchored), `/droplets/*`, `/assets/*`, `/api/*` go to the shop with `x-droplet-location: ${SHOP_PUBLIC_URL}` and the forwarded headers cleared. `nginx.conf:180`, `nginx.conf:183`
-- Shop proxy `client_max_body_size` is 4m. `nginx.conf:189`
-- Shop fragments go through the internal `/_fragment/` location. `nginx.conf:195`, `nginx.conf:196`
-- Shop proxy and fragment subrequests send the shop only `cart_id` and `shop_admin`, from the `$shop_cookie` map. `nginx.conf:71`, `nginx.conf:182`, `nginx.conf:199`
-- Shop fragment `Referer` is `${SHOP_PUBLIC_URL}$request_uri`, the page itself. `nginx.conf:200`
-- Shop fragment sends `Accept: text/html` and no `Accept-Encoding`. `nginx.conf:201`, `nginx.conf:202`
-- Shop fragment errors 400, 401, 403, 404, 405, 413, 431 become `<p class="shop-unavailable">This droplet is unavailable.</p>`; a 500 or 504 is pasted. `nginx.conf:214`, `nginx.conf:218`
-- Shop fragments go to `upstream shop_fragments`: `shop:8300` with `max_fails=0`, and a `backup` on `127.0.0.1:8082` that answers the same note when the shop does not answer (unreachable, or 10 s `proxy_read_timeout`). `nginx.conf:198`, `nginx.conf:208`, `nginx.conf:226`, `nginx.conf:233`
-- Shop layout: `_layout/head.html`, `header.html`, `footer.html`, internal only. `nginx.conf:169`, `nginx.conf:170`
+- Shop any other path answers 404. `nginx.conf:175`
+- Shop proxy: `/index.js`, `/env.js`, `/index.css` (the names anchored), `/droplets/*`, `/assets/*`, `/api/*` go to the shop with `x-droplet-location: ${SHOP_PUBLIC_URL}` and the forwarded headers cleared. `nginx.conf:182`, `nginx.conf:185`
+- Shop proxy `client_max_body_size` is 4m. `nginx.conf:191`
+- Shop fragments go through the internal `/_fragment/` location. `nginx.conf:197`, `nginx.conf:198`
+- Shop proxy and fragment subrequests send the shop only `cart_id` and `shop_admin`, from the `$shop_cookie` map. `nginx.conf:73`, `nginx.conf:184`, `nginx.conf:201`
+- Shop fragment `Referer` is `${SHOP_PUBLIC_URL}$request_uri`, the page itself. `nginx.conf:202`
+- Shop fragment sends `Accept: text/html` and no `Accept-Encoding`. `nginx.conf:203`, `nginx.conf:204`
+- Shop fragment errors 400, 401, 403, 404, 405, 413, 431 become `<p class="shop-unavailable">This droplet is unavailable.</p>`; a 500 or 504 is pasted. `nginx.conf:216`, `nginx.conf:220`
+- Shop fragments go to `upstream shop_fragments`: `shop:8300` with `max_fails=0`, and a `backup` on `127.0.0.1:8082` that answers the same note when the shop does not answer (unreachable, or 10 s `proxy_read_timeout`). `nginx.conf:200`, `nginx.conf:210`, `nginx.conf:228`, `nginx.conf:235`
+- Shop layout: `_layout/head.html`, `header.html`, `footer.html`, internal only. `nginx.conf:171`, `nginx.conf:172`
 - Shop head loads `/shop.css` and `/index.js` from the shop origin, with speculation rules for `/product/*`. `shop/_layout/head.html:3`, `shop/_layout/head.html:4`, `shop/_layout/head.html:6`
 - Shop header includes `toast-center` first, then `shopping-cart?variant=badge`. `shop/_layout/header.html:2`, `shop/_layout/header.html:9`
 - Shop gallery passes `$args` to `product-filter` and `product-library`. `shop/gallery.html:16`, `shop/gallery.html:17`
 - Shop product page: `product-page` gets `slug` and `v`; `product-comments` gets `productId` and `$args`. `shop/product.html:16`, `shop/product.html:18`
-- Shop footer links the basic page at `DROPLETS_PUBLIC_URL`, echoed by SSI from `$droplets_public_url`. `shop/_layout/footer.html:4`, `nginx.conf:87`
+- Shop footer links the basic page at `DROPLETS_PUBLIC_URL`, echoed by SSI from `$droplets_public_url`. `shop/_layout/footer.html:4`, `nginx.conf:89`
 - Shop footer stack label is `nginx 1.27`. `shop/_layout/footer.html:2`
 - `iis/web.config` sets `HTTP_X_DROPLET_LOCATION` (the `x-droplet-location` header the droplets server reads) to the site's public URL, written out, and clears the incoming `Forwarded`, `X-Forwarded-Host`, `X-Forwarded-Proto` and `X-Forwarded-Prefix`. `iis/web.config:35`, `iis/web.config:36`, `iis/web.config:39`, `iis/web.config:11`
 - `iis/web.config` needs its five server variables allowed in `applicationHost.config`. `iis/web.config:15`
 - `iis/web.config` rewrites `index.js`, `env.js`, `index.css`, `droplets/*`, `assets/*`, `api/*` to `http://localhost:8000`. `iis/web.config:32`, `iis/web.config:33`
 - `pnpm test:hosts nginx` tests the shop on `http://localhost:8081`. `../../../tests/hosts/run.mjs:71`
 - `pnpm test:hosts nginx` also checks the basic page on `DROPLETS_URL` (`http://localhost:8080`): `/env.js` and `/index.css` come through the proxy and the three droplets hydrate. `../../../tests/hosts/e2e/nginx-basic.spec.ts:12`, `../../../tests/hosts/e2e/nginx-basic.spec.ts:22`
-- `pnpm test:hosts nginx` also checks the product page's answers: a malformed `v` renders (200, the fragment's note), an unknown slug 404, an old `v` a 302 without it, never a 500. `../../../tests/hosts/e2e/nginx-product.spec.ts:9`, `../../../tests/hosts/e2e/nginx-product.spec.ts:21`, `../../../tests/hosts/e2e/nginx-product.spec.ts:31`
+- `pnpm test:hosts nginx` also checks the product page's answers: a malformed `v` is dropped (the page for a known slug, 404 for an unknown one), a refused slug renders, an unknown slug 404, an old `v` a 302 without it, never a 500. `../../../tests/hosts/e2e/nginx-product.spec.ts:9`, `../../../tests/hosts/e2e/nginx-product.spec.ts:21`, `../../../tests/hosts/e2e/nginx-product.spec.ts:29`, `../../../tests/hosts/e2e/nginx-product.spec.ts:34`
 - `examples/hosts/*` is outside the pnpm workspace. `../../../pnpm-workspace.yaml:5`

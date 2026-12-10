@@ -214,8 +214,10 @@ the admin's image uploads through.
   `Cookie`, no body, the page as `Referer`, since the shop redirects an old
   `v` only for a page it knows) before the page: a 404 becomes the
   not-found page with status 404, a redirect becomes nginx's own 302 to the
-  URL without `v`, and a `v` the shop refuses (a 400) lets the page render
-  with the fragment's own answer.
+  URL without `v`, and props the shop refuses (a 400) let the page render
+  with the fragment's own answer. A malformed `v` never gets that far:
+  nginx passes `v` on only in the shop's form (ten hex characters) and
+  otherwise drops it, as if the link had none.
 
 ```nginx
 location ~ "^/product/(?<slug>[a-z0-9]+(?:-[a-z0-9]+)*)$" {
@@ -232,7 +234,14 @@ location ~ "^/product/(?<slug>[a-z0-9]+(?:-[a-z0-9]+)*)$" {
 `/_product-check` turns the fragment's 404 into a 401, any 3xx into a
 403 and a 400 into a 204 (`auth_request` passes a 2xx, a 401 and a 403 on, and
 makes any other status a 500); the `map` blocks before the shop's `server`
-block split `v` off the page's query.
+block split `v` off the page's query and keep it only when it is well formed:
+
+```nginx
+map $arg_v $shop_page_v {
+  "~^[0-9a-f]{10}$" "&v=$arg_v";
+  default "";
+}
+```
 
 ### Run it
 

@@ -97,8 +97,9 @@ Recordings land in `recordings/<host>.mp4` and screenshots in
   port hydrates through the proxy, which passes `/env.js` and `/index.css`
   on with `/index.js`.
 - `e2e/nginx-product.spec.ts` (nginx only): the product page's first
-  check answers as the shop does, never a 500: a malformed `v` renders, an
-  unknown slug is a 404, an old `v` a 302 to the page without it.
+  check answers as the shop does, never a 500: a malformed `v` is dropped
+  (the page for a known slug, a 404 for an unknown one), an unknown slug is
+  a 404, an old `v` a 302 to the page without it.
 - `e2e/shop-wordpress.spec.ts`: the WordPress flow (a comment posted, the
   cart, WordPress's login, wp-admin's Shop screen for the stock, a logout),
   a comment without JavaScript, and the Shop screen's refusals.
@@ -205,7 +206,7 @@ its own install. The hosts are outside the pnpm workspace, so
 - `shop.spec.ts` new-visitor check asks `/api/cart` and `/api/auth/me` on the host's origin, on static on `DROPLETS_URL`. `e2e/shop.spec.ts:291`
 - Shop admin login is `admin` / `droplets`, session cookie `shop_admin`, `httpOnly`. `e2e/shop.spec.ts:36`, `e2e/shop.spec.ts:42`
 - `nginx-basic.spec.ts` runs only for nginx, against `DROPLETS_URL` (default `http://localhost:8080`): `/env.js` and `/index.css` answer 200 through the proxy and the three droplets hydrate as their mode says. `e2e/nginx-basic.spec.ts:9`, `e2e/nginx-basic.spec.ts:12`, `e2e/nginx-basic.spec.ts:22`, `e2e/nginx-basic.spec.ts:30`
-- `nginx-product.spec.ts` runs only for nginx, against `HOST_URL`, redirects not followed: `/product/<slug>?v=abc` answers 200 with the unavailable note, `/product/no-such-thing` 404, a well-formed old `v` a 302 to the page without it. `e2e/nginx-product.spec.ts:9`, `e2e/nginx-product.spec.ts:22`, `e2e/nginx-product.spec.ts:29`, `e2e/nginx-product.spec.ts:32`
+- `nginx-product.spec.ts` runs only for nginx, against `HOST_URL`, redirects not followed: `/product/<slug>?v=abc` answers 200 with the product, `/product/no-such-thing?v=abc` and `/product/no-such-thing` 404, a slug past 80 characters anything but 500, a well-formed old `v` a 302 to the page without it. `e2e/nginx-product.spec.ts:9`, `e2e/nginx-product.spec.ts:22`, `e2e/nginx-product.spec.ts:25`, `e2e/nginx-product.spec.ts:29`, `e2e/nginx-product.spec.ts:35`
 - `shop-wordpress.spec.ts` and `wordpress-service.spec.ts` run only for wordpress. `e2e/shop-wordpress.spec.ts:13`, `e2e/wordpress-service.spec.ts:18`
 - WordPress Shop screen is `/wp-admin/admin.php?page=droplets-shop`. `e2e/wordpress.ts:8`
 - `wordpress-service.spec.ts` signs with the run's `WP_SHOP_SERVICE_SECRET` and `WP_SHOP_HOST_SECRET` from the environment, after checking `examples/hosts/wordpress/docker-compose.yml` requires each from that one variable on both services. `e2e/wordpress-service.spec.ts:20`
