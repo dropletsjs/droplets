@@ -140,7 +140,7 @@ describe("nginx pastes a 504 fragment as it pastes a 500", () => {
 /**
  * auth_request passes a 2xx, a 401 and a 403 on and makes every other status a 500, so each
  * status the product fragment answers before rendering is mapped: a 400 for props its schema
- * refuses (a malformed `v`), a 404 for an unknown slug, a 3xx for an old `v`.
+ * refuses (a slug too long), a 404 for an unknown slug, a 3xx for an old `v`.
  */
 describe("nginx's product check maps every answer auth_request would make a 500", () => {
   const conf = readFileSync(join(hosts, "nginx/nginx.conf"), "utf8");
@@ -165,6 +165,15 @@ describe("nginx's product check maps every answer auth_request would make a 500"
 
   it("lets the page go ahead for a 400, so the fragment's own answer stands", () => {
     expect(returns(mapped.get(400))).toBe(204);
+  });
+
+  it("passes `v` on only in the shop's own PAGE_VERSION form, so a malformed one reads as absent", () => {
+    const schemas = readFileSync(resolve(hosts, "../shop/src/lib/schemas.ts"), "utf8");
+    const pageVersion = /export const PAGE_VERSION = \/(.+)\/;/.exec(schemas)?.[1];
+    const map = /map \$arg_v \$shop_page_v \{([\s\S]*?)\n\}/.exec(conf)?.[1] ?? "";
+    expect(pageVersion).toBeDefined();
+    expect(map).toContain(`"~${pageVersion}" "&v=$arg_v";`);
+    expect(map).toMatch(/^\s*default "";/m);
   });
 });
 
