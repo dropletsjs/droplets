@@ -51,15 +51,7 @@ export type FormResult = { action: string; status: number; data?: unknown };
  * value and another secret look the same.
  */
 export type FormResultDropReason =
-  | "malformed"
-  | "signature"
-  | "expired"
-  | "ahead"
-  | "invalid"
-  | "no-page"
-  | "no-secret"
-  | "action-missing"
-  | "action-unavailable";
+  "malformed" | "signature" | "expired" | "ahead" | "invalid" | "no-page" | "no-secret" | "action-missing" | "action-unavailable";
 
 type ToBase64UrlInput = { bytes: Uint8Array };
 

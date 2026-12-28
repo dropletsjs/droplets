@@ -2,10 +2,7 @@ import type { UserConfig } from "vite";
 
 /** Rolldown's `external`, in every shape it accepts. */
 export type ExternalOption =
-  | string
-  | RegExp
-  | Array<string | RegExp>
-  | ((id: string, parentId: string | undefined, isResolved: boolean) => unknown);
+  string | RegExp | Array<string | RegExp> | ((id: string, parentId: string | undefined, isResolved: boolean) => unknown);
 
 type BuildLike = {
   rolldownOptions?: { external?: unknown };
