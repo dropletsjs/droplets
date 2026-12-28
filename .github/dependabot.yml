@@ -24,7 +24,7 @@ updates:
         update-types: [minor, patch]
     # Majors still arrive one PR each, ungrouped.
     ignore:
-      # @types/node stays on the line of the Node floor (engines `node >=22`).
+      # @types/node stays on the line of the Node floor (engines `node >=24`).
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
     commit-message:

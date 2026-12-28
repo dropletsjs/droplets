@@ -60,7 +60,7 @@ jobs:
       # No dependency cache in release jobs: a poisoned cache must not reach them.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           package-manager-cache: false
       # This job builds nothing, so no dependency gets to run an install
       # script here.
@@ -117,11 +117,11 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
           package-manager-cache: false
       # Trusted publishing needs npm >= 11.5.1 (dist-tag handling >= 11.21.0);
-      # Node 22 ships npm 10. `pnpm publish` hands the tarball to this npm.
+      # early Node 24 releases ship an older one. `pnpm publish` hands the tarball to this npm.
       - run: npm install -g npm@11.21.2
       - name: Refuse to publish with an npm older than 11.5.1
         run: |
