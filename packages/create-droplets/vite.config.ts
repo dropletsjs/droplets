@@ -10,7 +10,7 @@ export default defineConfig({
   build: {
     ssr: "src/index.ts",
     outDir: "dist",
-    target: "node22",
+    target: "node24",
     minify: false,
     rolldownOptions: {
       external: [/^@clack\//, ...builtinModules, /^node:/],
