@@ -188,7 +188,7 @@ inside it) is checked in Chromium by `tests/examples/e2e/lit.spec.ts`.
 - `enhance` returns Lit's `DirectiveResult<typeof EnhanceDirective>`. `src/form.ts:97`
 - Package exports are `.`, `./server`, `./client`, `./element` and `./form`. `package.json:25`, `package.json:38`, `package.json:42`
 - Dependencies are `@lit-labs/ssr` and `@lit-labs/ssr-client`; peers `@dropletsjs/droplets`, `lit ^3.3.0`, `vite ^8.0.0`. `package.json:64`, `package.json:68`
-- Node engine is `>=22`. `package.json:53`
+- Node engine is `>=24`. `package.json:53`
 - Build script runs tsdown, then the tests. `package.json:56`
 - graphCheck: client entries `client`, `client-dev`, `client-setup`, `element`, `form`; server `index`, `server`, `plugin`, `render`. `tsdown.config.ts:17`, `tsdown.config.ts:18`
 - Tests run under Node with no DOM globals; `test/conformance.test.ts` alone runs under happy-dom, by its pragma, with the stylesheet setting of `happyDom` from the config. `vitest.config.ts:11`, `vitest.config.ts:12`, `test/conformance.test.ts:1`

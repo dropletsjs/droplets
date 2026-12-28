@@ -155,7 +155,7 @@ Vite); `client-setup` is a client entry.
 - `./form` without `onResult` calls `result.update()`. `src/form.ts:55`
 - Package exports are `.`, `./server`, `./client`, `./form`, `./package.json`; core imports `client-dev` and `client-setup` by file path. `package.json:23`
 - Dependency is `@vitejs/plugin-react` `^6.0.0`; peers are `@dropletsjs/droplets`, `react` `^19.0.0`, `react-dom` `^19.0.0`, `vite` `^8.0.0`. `package.json:58`, `package.json:61`
-- Node engine is `>=22`. `package.json:47`
+- Node engine is `>=24`. `package.json:47`
 - Build script runs tsdown, then the tests. `package.json:50`
 - tsdown entries are `index`, `server`, `client`, `client-dev`, `client-setup`, `form`. `tsdown.config.ts:6`
 - graphCheck client entries are `client`, `client-dev`, `client-setup`, `form`; server modules `index`, `server`, `refresh`. `tsdown.config.ts:9`

@@ -171,7 +171,7 @@ templates import `dist/runtime.js` by path.
 - Forms enhancement is the `data-droplet-enhance` attribute, which `/index.js` applies; the package has no `./form` export. `test/conformance.test.ts:17`, `package.json:23`
 - Package exports are `.`, `./server` and `./client`. `package.json:23`
 - `handlebars ^4.7.10` is a dependency; peers are `@dropletsjs/droplets` and `vite ^8.0.0`. `package.json:54`, `package.json:57`
-- Node engine is `>=22`. `package.json:43`
+- Node engine is `>=24`. `package.json:43`
 - Build script runs tsdown, then the tests. `package.json:46`
 - graphCheck: client entries `client`, `client-dev`, `runtime`; server `index`, `server`, `plugin`, `styles`. `tsdown.config.ts:9`, `tsdown.config.ts:10`
 - Conformance runs with `interactive: false` (no browser behaviour) and `enhance: "attribute"`. `test/conformance.test.ts:15`, `test/conformance.test.ts:17`

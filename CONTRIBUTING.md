@@ -59,7 +59,7 @@ reads the new range when it is next built.
 
 ## Prerequisites
 
-- Node 22 or newer (CI runs 22 and 24)
+- Node 24 or newer (CI runs 24)
 - pnpm 10 (`corepack enable` or `npm i -g pnpm`)
 - Bun and Deno, optional: their adapters' suites are skipped without them
 - Docker, only for `examples/hosts/*` and `pnpm test:hosts`

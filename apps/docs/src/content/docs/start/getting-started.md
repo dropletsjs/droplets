@@ -8,7 +8,7 @@ droplet, and the steps below run it, edit it, build it and embed it in a
 plain page. To add Droplets to a project you have, or to see what each file
 does, follow [Manual setup](/start/manual-setup/) instead.
 
-You need Node 22 or newer. The examples use npm and Svelte; every other
+You need Node 24 or newer. The examples use npm and Svelte; every other
 package manager and [renderer](/renderers/) works the same way.
 
 ## 1. Create a project

@@ -5,7 +5,7 @@ description: "What npm create droplets writes, set up by hand in a new or existi
 
 [`npm create droplets`](/start/getting-started/) writes all of this for you.
 Set it up by hand to add Droplets to a project you already have, or to see
-what each file does. You need Node 22 or newer; the examples use npm and
+what each file does. You need Node 24 or newer; the examples use npm and
 Svelte, and any other [renderer](/renderers/) works the same way. Once the
 six steps below are done, the project is the one Getting started creates:
 continue there at [step 3](/start/getting-started/#3-run-it).

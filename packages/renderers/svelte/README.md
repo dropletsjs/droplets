@@ -168,7 +168,7 @@ mode and without it, on a copy of the fixture in `test/fixtures/.app-sync`.
 - graphCheck client entries are `client`, `client-dev`, `children`; server modules `index`, `server`. `tsdown.config.ts:19`
 - Package exports are `.`, `./server`, `./client`, `./form`, `./package.json`. `package.json:23`
 - Dependency is `@sveltejs/vite-plugin-svelte` `^7.3.1`; peers are `@dropletsjs/droplets`, `svelte` `^5.5.0`, `vite` `^8.0.0`. `package.json:59`, `package.json:62`
-- Node engine is `>=22`. `package.json:48`
+- Node engine is `>=24`. `package.json:48`
 - Build script runs tsdown, then the tests. `package.json:51`
 - Typecheck is `svelte-check --fail-on-warnings`. `package.json:55`
 - `svelte.config.js` in this package turns async mode on for `svelte-check` only; Vite reads none of it. `svelte.config.js:3`

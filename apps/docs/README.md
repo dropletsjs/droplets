@@ -253,7 +253,7 @@ will be served:
 DOCS_SITE=https://example.github.io DOCS_BASE=/droplets pnpm docs:build
 ```
 
-The output directory is `apps/docs/dist`; Node 22 or newer.
+The output directory is `apps/docs/dist`; Node 24 or newer.
 
 ## Facts
 
@@ -266,7 +266,7 @@ The output directory is `apps/docs/dist`; Node 22 or newer.
 - CI job `deploy-docs` runs `pnpm build:dist`, `pnpm docs:build` with `DEMO_URL=https://demo.dropletsjs.dev`, `pnpm docs:check-csp`, then `pnpm --filter @dropletsjs/docs deploy:cloudflare`. `../../.github/workflows/ci.yml:312`, `../../.github/workflows/ci.yml:335`, `../../.github/workflows/ci.yml:336`, `../../.github/workflows/ci.yml:337`
 - `deploy-docs` needs `deploy-demo` and the four other CI jobs, and runs only on a push to `main` of `dropletsjs/droplets`. `../../.github/workflows/ci.yml:292`, `../../.github/workflows/ci.yml:293`
 - `deploy-docs` runs in the GitHub environment `cloudflare`, with no dependency cache; the Cloudflare credentials reach the deploy step only. `../../.github/workflows/ci.yml:296`, `../../.github/workflows/ci.yml:339`, `../../.github/workflows/ci.yml:340`
-- Node version: the repository requires Node 22 or newer. `../../package.json:9`
+- Node version: the repository requires Node 24 or newer. `../../package.json:9`
 - Content collection: Starlight's `docsLoader()`, which reads `src/content/docs/` only. `src/content.config.ts:6`
 - Sidebar order is the `sidebar` constant, passed to Starlight; the "Next" links, the sections of `llms.txt` and the page order of `llms-full.txt` follow it. `astro.config.mjs:50`, `astro.config.mjs:157`, `astro.config.mjs:132`, `astro.config.mjs:168`
 - Sidebar groups, in order: Start here, Writing droplets, Renderers, Integrating, In the browser, Deployment, Security, Reference. `astro.config.mjs:52`, `astro.config.mjs:56`, `astro.config.mjs:70`, `astro.config.mjs:86`, `astro.config.mjs:99`, `astro.config.mjs:100`, `astro.config.mjs:101`, `astro.config.mjs:103`

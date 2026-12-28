@@ -241,7 +241,7 @@ tsdown entry: `cloudflare()` finds `dist/worker.js` by path.
 - `/robots.txt` answers 404: `public/` is served only under `/assets/public/`. `test/worker.test.ts:210`
 - `/assets/*`, `/index.js` and `/index.css` never pass through `handle`. `../../droplets/src/runtime/app.ts:1159`, `test/worker.test.ts:303`
 - `nodejs_compat` gives `AsyncLocalStorage`, found through `process.getBuiltinModule`; without it overlapping requests share one request store. `../../droplets/src/runtime/request-store.ts:46`, `../../droplets/src/runtime/request-store.ts:60`
-- Node engine for the build is `>=22`. `package.json:36`
+- Node engine for the build is `>=24`. `package.json:36`
 - `vite` is a peer dependency (`^8.0.0`): the adapter reads `defaultServerConditions` from it. `package.json:49`, `src/index.ts:7`
 - Build script runs the tests before tsdown. `package.json:39`
 - Tests build the framework's fixture app with `buildFixtureApp()` from `@dropletsjs/shared/vitest`, which fails when `@dropletsjs/droplets` is not built. `test/build-fixture.ts:13`, `../../shared/vitest.ts:34`

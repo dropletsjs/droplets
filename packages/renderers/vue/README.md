@@ -148,7 +148,7 @@ import only `vue` and `@dropletsjs/droplets/enhance`.
 - `./form` reads its options at each submit; without `onResult` it calls `result.update()`. `src/form.ts:63`
 - Package exports are `.`, `./server`, `./client`, `./children`, `./form`, `./package.json`. `package.json:23`
 - Dependency is `@vitejs/plugin-vue` `^6.0.0`; peers are `@dropletsjs/droplets`, `vue` `^3.5.0`, `vite` `^8.0.0`. `package.json:63`, `package.json:66`
-- Node engine is `>=22`. `package.json:51`
+- Node engine is `>=24`. `package.json:51`
 - Build script runs tsdown, then the tests. `package.json:54`
 - Typecheck is `vue-tsc`. `package.json:58`
 - tsdown entries are `index`, `server`, `client`, `client-dev`, `children`, `form`. `tsdown.config.ts:6`

@@ -11,7 +11,7 @@ copy; this page lists what you need to start.
 
 ## What a clone needs
 
-- Node 22 or newer, and pnpm 10.
+- Node 24 or newer, and pnpm 10.
 - Bun and Deno only for their adapters' suites, which are skipped without
   them.
 - Docker only for `examples/hosts/*` and `pnpm test:hosts`.

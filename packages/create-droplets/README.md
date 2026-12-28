@@ -101,7 +101,7 @@ HTML page that embeds it:
 - `create-droplets` bin is `bin/create-droplets.js`, a committed launcher that imports `../dist/index.js`, so pnpm can link it before the build. `package.json:24`, `bin/create-droplets.js:5`
 - `create-droplets` publishes `bin`, `dist` and `README.md`; it has no `exports`. `package.json:26`
 - `create-droplets` depends only on `@clack/prompts` at runtime. `package.json:41`
-- `dist/index.js` is one ESM file for Node 22 with a `#!/usr/bin/env node` banner; `@clack/*` and Node built-ins stay external. `vite.config.ts:13`, `vite.config.ts:16`
+- `dist/index.js` is one ESM file for Node 24 with a `#!/usr/bin/env node` banner; `@clack/*` and Node built-ins stay external. `vite.config.ts:13`, `vite.config.ts:16`
 - `dist/index.js` bundles the `@dropletsjs/droplets` sources it uses (`src/add/*`, `isValidElementName`). `vite.config.ts:20`, `src/shared.ts:7`
 - Versions baked in: each `@dropletsjs/*` package at `^<version>` from its `package.json`. `versions.ts:40`
 - Versions baked in: `vite`, `typescript`, `@types/node`, `tailwindcss`, `@tailwindcss/vite`, `wrangler`, `@types/react`, `@types/react-dom` from the pnpm catalog. `versions.ts:35`
