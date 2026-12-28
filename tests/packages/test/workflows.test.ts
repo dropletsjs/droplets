@@ -210,9 +210,9 @@ function topPermissions(source: string): string[] {
 const grantsWrite = (line: string) => /\bwrite(-all)?$/.test(line);
 
 const DEPLOY_JOBS = ["deploy-demo", "deploy-docs"];
-/** The contexts ruleset "main: CI" requires: the jobs' names, never to change. */
+/** The contexts ruleset "main: CI" requires, by job name: a rename needs the ruleset changed with it. */
 const REQUIRED_JOBS: Record<string, string> = {
-  check: "Check (Node 22)",
+  check: "Check (Node 24)",
   e2e: "Browser (tests/examples)",
   hosts: "Hosts typecheck (examples/hosts)",
   docker: "Docker image smoke test",

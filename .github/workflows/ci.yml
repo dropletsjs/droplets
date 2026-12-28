@@ -31,7 +31,7 @@ concurrency:
 
 jobs:
   check:
-    name: Check (Node 22)
+    name: Check (Node 24)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -44,7 +44,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       # What this run needs: on a PR, the areas its changed files touch; on a
       # push, everything (.github/scripts/areas.ts). Every later step reads one
@@ -135,7 +135,7 @@ jobs:
       # setup-node's cache save fails the job when nothing was installed.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           package-manager-cache: false
       # What this run needs: on a PR, the areas its changed files touch; on a
       # push, everything (.github/scripts/areas.ts). Every later step reads one
@@ -145,7 +145,7 @@ jobs:
       - if: steps.areas.outputs.e2e != 'false'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           cache: pnpm
       - if: steps.areas.outputs.e2e != 'false'
         run: pnpm install --frozen-lockfile
@@ -184,7 +184,7 @@ jobs:
       # Node for the areas step; the npm cache only where the hosts install.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           package-manager-cache: false
       # What this run needs: on a PR, the areas its changed files touch; on a
       # push, everything (.github/scripts/areas.ts). Every later step reads one
@@ -194,7 +194,7 @@ jobs:
       - if: steps.areas.outputs.hosts != 'false'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
           cache-dependency-path: examples/hosts/*/package-lock.json
       # The hosts are outside the pnpm workspace: each one's npm ci, then its
@@ -214,7 +214,7 @@ jobs:
           fetch-depth: 2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           package-manager-cache: false
       # What this run needs: on a PR, the areas its changed files touch; on a
       # push, everything (.github/scripts/areas.ts). Every later step reads one
@@ -270,7 +270,7 @@ jobs:
       # No dependency cache in a job with secrets: a poisoned cache must not reach it.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       # The unit tests ran in the check job's build.
@@ -306,7 +306,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 24
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:dist
