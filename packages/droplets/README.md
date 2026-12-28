@@ -57,7 +57,7 @@ droplet's `./$types`) without starting Vite (`"prepare": "djs sync"`).
 
 ### Renderers and adapters
 
-Node 22+ and Vite 8. Pick the renderers you need:
+Node 24+ and Vite 8. Pick the renderers you need:
 
 | Renderer | Package | Files |
 | --- | --- | --- |
@@ -275,7 +275,7 @@ renderer under `testing/`.
 - Exports map: `.`, `./vite`, `./server`, `./env`, `./postcss`, `./testing`, `./enhance`, `./ambient` (types only), `./package.json`. `package.json:31`
 - Export `./server` is `dist/runtime/server.js`; `./enhance` is `dist/runtime/enhance.js`; `./testing` is `dist/testing/index.js`. `package.json:40`, `package.json:56`, `package.json:52`
 - Published files: `bin`, `dist`, `ambient.d.ts`, `README.md`. `package.json:69`
-- Engines: Node `>=22`. `package.json:76`
+- Engines: Node `>=24`. `package.json:76`
 - Dependencies: `@clack/prompts`, `@hono/node-server`, `case-anything`, `hono`, `postcss`, `postcss-selector-parser`. `package.json:87`
 - Peer dependencies: `vite` `^8.0.0`; `vitest`, `tailwindcss`, `@tailwindcss/vite` optional. `package.json:96`, `package.json:113`
 - Script `build` is `tsdown && vitest run`; `build:dist` is `tsdown`; `dev` is `tsdown --watch`; `typecheck` is `tsc -p tsconfig.json`. `package.json:79`

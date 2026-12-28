@@ -160,7 +160,7 @@ through `mount`).
 - `useEnhanceDropletForm` reads its options at each submit; without `onResult` it calls the result's `update()`. `src/form.ts:46`, `src/form.ts:56`
 - Package exports are `.`, `./server`, `./client` and `./form`. `package.json:24`
 - Peers are `@dropletsjs/droplets`, `hono ^4.13.0` and `vite ^8.0.0`; no dependencies. `package.json:59`
-- Node engine is `>=22`. `package.json:48`
+- Node engine is `>=24`. `package.json:48`
 - Build script runs tsdown, then the tests. `package.json:51`
 - graphCheck: client entries `client`, `client-dev`, `form`; server `index`, `server`, `plugin`. `tsdown.config.ts:9`, `tsdown.config.ts:10`
 - Conformance runs with `adopts: false`: hydration renders again. `test/conformance.test.ts:12`

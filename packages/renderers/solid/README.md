@@ -154,7 +154,7 @@ server tests under Node. Every module core finds by path is a tsdown entry.
 - `JSX.Directives` of `solid-js` is augmented with `enhanceDropletForm: EnhanceOptions | true`. `src/form.ts:47`
 - Package exports are `.`, `./server`, `./client` and `./form`. `package.json:23`
 - Peers are `@dropletsjs/droplets`, `solid-js ^1.9.0` and `vite ^8.0.0`; `vite-plugin-solid ^2.11.0` is a dependency. `package.json:61`, `package.json:58`
-- Node engine is `>=22`. `package.json:47`
+- Node engine is `>=24`. `package.json:47`
 - Build script runs tsdown, then the tests. `package.json:50`
 - graphCheck: client entries `client`, `client-dev`, `client-setup`, `form`; server entries `index`, `server`. `tsdown.config.ts:9`, `tsdown.config.ts:10`
 - Client unit tests alias `solid-js` and `solid-js/web` to their browser builds. `vitest.config.ts:9`, `vitest.config.ts:28`

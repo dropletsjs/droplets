@@ -153,7 +153,7 @@ Vite).
 - `./form` without `onResult` calls `result.update()`. `src/form.ts:56`
 - Package exports are `.`, `./server`, `./client`, `./form`, `./package.json`; core imports `client-dev` by file path. `package.json:23`
 - Dependencies are `@prefresh/core` `^1.5.11` and `@prefresh/utils` `^1.2.1`; peers are `@dropletsjs/droplets`, `preact` `^11.0.0`, `preact-render-to-string` `^6.8.0`, `vite` `^8.0.0`. `package.json:58`, `package.json:62`
-- Node engine is `>=22`. `package.json:47`
+- Node engine is `>=24`. `package.json:47`
 - Build script runs tsdown, then the tests. `package.json:50`
 - tsdown entries are `index`, `server`, `client`, `client-dev`, `form`. `tsdown.config.ts:6`
 - graphCheck client entries are `client`, `client-dev`, `form`; server modules `index`, `server`, `plugin`. `tsdown.config.ts:9`

@@ -276,7 +276,7 @@ pnpm docs:dev       # the docs on http://localhost:4321, with apps/demo beside t
 pnpm docs:build     # the static docs, built against a local apps/demo server
 ```
 
-Node 22 or newer and pnpm 10. [CONTRIBUTING.md](./CONTRIBUTING.md) has the
+Node 24 or newer and pnpm 10. [CONTRIBUTING.md](./CONTRIBUTING.md) has the
 layout, the checks and what a good pull request looks like;
 [`.changeset/`](./.changeset) how releases are versioned.
 
