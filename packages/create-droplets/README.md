@@ -147,7 +147,7 @@ HTML page that embeds it:
 - `package.json` `sync` and `prepare` are `djs sync`; `typecheck` is `djs sync && tsc -p tsconfig.json`. `src/files.ts:38`
 - `package.json` is `private: true`, `type: module`, dependencies and devDependencies sorted by name. `src/files.ts:48`, `src/files.ts:86`
 - `package.json` dependencies: `@dropletsjs/droplets` and each framework's own packages. `src/files.ts:68`
-- `package.json` devDependencies: devtools, the adapters, the renderers, the frameworks' types, `vite`, `typescript`, `@types/node`, Tailwind when chosen, `wrangler` with Cloudflare. `src/files.ts:74`
+- `package.json` devDependencies: devtools, the adapters, the renderers, the frameworks' types and compile plugins (`vite-plugin-solid`), `vite`, `typescript`, `@types/node`, Tailwind when chosen, `wrangler` with Cloudflare. `src/files.ts:74`
 - `vite.config.ts` calls one adapter directly; several pick by `process.env["DROPLETS_ADAPTER"]`, falling back to the default. `src/files.ts:110`
 - `vite.config.ts` always adds `dropletsDevtools()` after `droplets()`. `src/files.ts:127`
 - `vite.config.ts` sets `css: { tailwind: true }` with Tailwind. `src/files.ts:115`

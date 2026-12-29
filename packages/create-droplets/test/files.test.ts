@@ -122,6 +122,9 @@ describe("the project files", () => {
     const preact = JSON.parse(packageJson(choicesWith({ frameworks: ["preact"] }))) as typeof pkg;
     expect(preact.dependencies).toMatchObject({ preact: "^11.0.0", "preact-render-to-string": "^6.8.0" });
     expect(preact.devDependencies["@dropletsjs/renderer-preact"]).toMatch(/^\^\d/);
+    const solid = JSON.parse(packageJson(choicesWith({ frameworks: ["solid"] }))) as typeof pkg;
+    expect(solid.dependencies["solid-js"]).toBe("^1.9.0");
+    expect(solid.devDependencies["vite-plugin-solid"]).toMatch(/^\^2\.\d/);
     const lean = JSON.parse(packageJson(choicesWith())) as { devDependencies: Record<string, string> };
     expect(lean.devDependencies).not.toHaveProperty("tailwindcss");
     expect(lean.devDependencies).not.toHaveProperty("wrangler");

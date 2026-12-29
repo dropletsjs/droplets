@@ -32,7 +32,17 @@ const PACKAGES = [
   "../renderers/lit",
 ];
 
-const TOOLS = ["vite", "typescript", "@types/node", "tailwindcss", "@tailwindcss/vite", "wrangler", "@types/react", "@types/react-dom"];
+const TOOLS = [
+  "vite",
+  "vite-plugin-solid",
+  "typescript",
+  "@types/node",
+  "tailwindcss",
+  "@tailwindcss/vite",
+  "wrangler",
+  "@types/react",
+  "@types/react-dom",
+];
 
 export function workspaceVersions(): Record<string, string> {
   const versions: Record<string, string> = {};
