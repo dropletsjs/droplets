@@ -30,7 +30,7 @@
   }
 </script>
 
-<article class="card" class:out class:featured>
+<article class={["card", { out, featured }]}>
   <a class="media" {href} tabindex="-1" aria-hidden="true">
     <img src={imageUrl(product.image)} alt="" loading="lazy" width="400" height="400" />
     <span class="badges">

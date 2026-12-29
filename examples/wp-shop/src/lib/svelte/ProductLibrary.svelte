@@ -63,7 +63,7 @@
   }
 </script>
 
-<section class="library" class:loading aria-busy={loading}>
+<section class={["library", { loading }]} aria-busy={loading}>
   {#if data.campaign}
     <p class="campaign">
       <span class="badge sale">{data.campaign.name} −{data.campaign.pct}%</span>
@@ -103,7 +103,7 @@
     <nav class="pager" aria-label="Pages">
       {#if data.page > 1}<a class="button" href={query(view.filter, data.page - 1)} rel="prev">‹</a>{/if}
       {#each Array.from({ length: pageCount }, (_, i) => i + 1) as n (n)}
-        <a class="button" class:current={n === data.page} aria-current={n === data.page ? "page" : undefined}
+        <a class={["button", { current: n === data.page }]} aria-current={n === data.page ? "page" : undefined}
           href={query(view.filter, n)}>{n}</a>
       {/each}
       {#if data.page < pageCount}<a class="button" href={query(view.filter, data.page + 1)} rel="next">›</a>{/if}
