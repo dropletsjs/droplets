@@ -481,6 +481,8 @@ export function createDevApp({ server, state, runtime }: DevAppOptions): Droplet
           ...(wire.settled ? { settled: wire.settled } : {}),
           ...(loaded ? { loadResult: { data: loaded.value, transported: loaded.transported, settled: loaded.settled } } : {}),
           ...(result.hasLoad === false ? { hasLoad: false as const } : {}),
+          ...(result.renderId ? { renderId: result.renderId } : {}),
+          ...(result.recordsWire ? { records: result.recordsWire } : {}),
         };
       }
       const page = await mod.renderError?.(name, result.error, event.props);
@@ -488,6 +490,8 @@ export function createDevApp({ server, state, runtime }: DevAppOptions): Droplet
         html: page ? `${page.head ?? ""}${page.html ?? page.body ?? ""}` : "",
         failed: true,
         error: result.error,
+        ...(page?.renderId ? { renderId: page.renderId } : {}),
+        ...(page?.recordsWire ? { records: page.recordsWire } : {}),
       };
     },
     // The devtools answer `/` before this app when they are installed.
