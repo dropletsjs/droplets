@@ -244,7 +244,7 @@ Every form is a plain `<form method="post">` to its droplet's action
 (`actionUrl()`), so the shop works without JavaScript. Once a droplet is
 live, its forms are enhanced (opt-in, per form): `use:enhanceDropletForm`
 on the product card, `useEnhanceDropletForm` in the cart and the admin's
-`EnhancedForm`, `use:enhanceDropletForm` on the comment form and
+`EnhancedForm`, `ref={enhanceDropletForm(…)}` on the comment form and
 `data-droplet-enhance` on the product page. An enhanced submit posts by
 `fetch`, shows the result in place and dispatches `droplets:action` on
 `window`; the cart listens for it after an `?/add`. An add's result is a

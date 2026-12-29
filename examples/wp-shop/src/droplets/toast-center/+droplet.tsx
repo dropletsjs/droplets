@@ -1,5 +1,5 @@
-/** @jsxImportSource solid-js */
-import { createEffect, createSignal, For, on, onCleanup, onMount, type Accessor, type Setter } from "solid-js";
+/** @jsxImportSource @solidjs/web */
+import { createEffect, createStore, For, onSettled } from "solid-js";
 import { messageQueue, onMessage, type Toast } from "../../lib/message-bridge.ts";
 import type { DropletProps } from "./$types";
 import "./toasts.css";
@@ -27,19 +27,22 @@ export const hydrate = true;
 const TOAST_MS = 3500;
 const MAX_VISIBLE = 3;
 
-type Item = Toast & { id: number; count: Accessor<number>; setCount: Setter<number> };
+type Item = Toast & { id: number; count: number };
 
 let seq = 0;
-const [items, setItems] = createSignal<Item[]>([]);
+const [items, setItems] = createStore<Item[]>([]);
 
 function show(toast: Toast) {
-  const last = items().at(-1);
-  if (last && last.type === toast.type && last.label === toast.label) {
-    last.setCount((n) => n + 1);
-    return;
-  }
-  const [count, setCount] = createSignal(1);
-  setItems((list) => [...list, { ...toast, id: ++seq, count, setCount }].slice(-MAX_VISIBLE));
+  // In the setter, whose list has the toasts emitted since Solid's last update too.
+  setItems((list) => {
+    const last = list.at(-1);
+    if (last && last.type === toast.type && last.label === toast.label) {
+      last.count += 1;
+      return;
+    }
+    list.push({ ...toast, id: ++seq, count: 1 });
+    if (list.length > MAX_VISIBLE) list.shift();
+  });
 }
 
 const dismiss = (id: number) => setItems((list) => list.filter((item) => item.id !== id));
@@ -56,14 +59,13 @@ export default function ToastCenter(_: DropletProps) {
   return (
     <section class="toasts" aria-label="Notifications">
       <ol>
-        <For each={items()}>{(item) => <ToastView item={item} />}</For>
+        <For each={items}>{(item) => <ToastView item={item} />}</For>
       </ol>
     </section>
   );
 }
 
 function ToastView(props: { item: Item }) {
-  const item = props.item;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let startedAt = 0;
   let left = TOAST_MS;
@@ -72,7 +74,7 @@ function ToastView(props: { item: Item }) {
   const run = () => {
     clearTimeout(timer);
     startedAt = Date.now();
-    timer = setTimeout(() => dismiss(item.id), left);
+    timer = setTimeout(() => dismiss(props.item.id), left);
   };
   const hold = () => {
     if (held++ === 0) {
@@ -84,26 +86,26 @@ function ToastView(props: { item: Item }) {
     if (held > 0 && --held === 0) run();
   };
 
-  onMount(run);
+  onSettled(() => {
+    run();
+    return () => clearTimeout(timer);
+  });
   // The same toast again: its full time, from now.
   createEffect(
-    on(
-      item.count,
-      () => {
-        left = TOAST_MS;
-        if (held === 0) run();
-      },
-      { defer: true },
-    ),
+    () => props.item.count,
+    () => {
+      left = TOAST_MS;
+      if (held === 0) run();
+    },
+    { defer: true },
   );
-  onCleanup(() => clearTimeout(timer));
 
-  const error = item.type === "error";
+  const isError = () => props.item.type === "error";
   return (
     <li
-      class={`toast toast-${item.type}`}
-      role={error ? "alert" : "status"}
-      aria-live={error ? "assertive" : "polite"}
+      class={["toast", `toast-${props.item.type}`]}
+      role={isError() ? "alert" : "status"}
+      aria-live={isError() ? "assertive" : "polite"}
       aria-atomic="true"
       onPointerEnter={hold}
       onPointerLeave={release}
@@ -111,18 +113,18 @@ function ToastView(props: { item: Item }) {
       onFocusOut={release}
     >
       <span class="toast-icon" aria-hidden="true">
-        {error ? "!" : item.type === "success" ? "✓" : "i"}
+        {isError() ? "!" : props.item.type === "success" ? "✓" : "i"}
       </span>
       <p class="toast-label">
-        {item.label}
-        {item.count() > 1 ? (
+        {props.item.label}
+        {props.item.count > 1 ? (
           <span class="toast-count">
-            <span class="visually-hidden">, {item.count()} times</span>
-            <span aria-hidden="true">×{item.count()}</span>
+            <span class="visually-hidden">, {props.item.count} times</span>
+            <span aria-hidden="true">×{props.item.count}</span>
           </span>
         ) : null}
       </p>
-      <button type="button" class="toast-close" aria-label="Dismiss" onClick={() => dismiss(item.id)}>
+      <button type="button" class="toast-close" aria-label="Dismiss" onClick={() => dismiss(props.item.id)}>
         ×
       </button>
     </li>

@@ -22,13 +22,14 @@
     "@dropletsjs/renderer-hono-jsx": "^1.0.5",
     "@dropletsjs/renderer-react": "^1.0.5",
     "@dropletsjs/renderer-solid": "^1.0.5",
+    "@solidjs/web": "^2.0.6",
     "better-sqlite3": "^13.0.3",
     "handlebars": "^4.7.10",
     "hono": "^4.13.16",
     "kysely": "^0.29.8",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "solid-js": "^1.9.18",
+    "solid-js": "^2.0.6",
     "svelte": "^5.57.3",
     "vue": "^3.5.44",
     "zod": "^4.6.7"
@@ -39,6 +40,7 @@
     "@dropletsjs/renderer-handlebars": "^1.0.5",
     "@dropletsjs/renderer-svelte": "^1.0.5",
     "@dropletsjs/renderer-vue": "^1.0.5",
+    "@solidjs/vite-plugin": "^3.0.1",
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.0",
@@ -46,7 +48,6 @@
     "svelte-check": "^4.7.8",
     "typescript": "^6.0.3",
     "vite": "^8.3.5",
-    "vite-plugin-solid": "^2.11.17",
     "vitest": "^5.1.0",
     "vue-tsc": "^3.3.14"
   }
