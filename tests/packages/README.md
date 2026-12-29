@@ -104,10 +104,10 @@ suite reads it from there.
 - Declared deps: `dist/` imports only the package name, `dependencies`, `peerDependencies`, `node:*`, `virtual:*`, `$droplets/*`. `test/packed.test.ts:175`
 - Relative imports in `dist/` must resolve to a packed file. `test/packed.test.ts:185`
 - `import.meta.env.DEV` and `import.meta.hot` stay literal in `dist/` when the sources use them. `test/packed.test.ts:193`
-- `import.meta.env.DEV` is never replaced: no `import.meta.env =` or `{ DEV: true|false }` in `dist/`. `test/packed.test.ts:207`
-- `.d.ts` files exist and keep JSDoc. `test/packed.test.ts:210`
-- CSS imports: no `.css` specifier in any `dist/*.js` or `.d.ts`. `test/packed.test.ts:214`
-- `@vite-ignore`: `dist/runtime/entry-client.js` and the single `dist/chunks/dev-element-*.js` keep one each. `test/packed.test.ts:222`
+- `import.meta.env.DEV` is never replaced: no `import.meta.env =` or `{ DEV: true|false }` in `dist/`. `test/packed.test.ts:212`
+- `.d.ts` files exist and keep JSDoc. `test/packed.test.ts:215`
+- CSS imports: no `.css` specifier in any `dist/*.js` or `.d.ts`. `test/packed.test.ts:219`
+- `@vite-ignore`: `dist/runtime/entry-client.js` and the single `dist/chunks/dev-element-*.js` keep one each. `test/packed.test.ts:227`
 - Test and hook timeout 120 s, one `npm pack` per package. `vitest.config.ts:7`
 - Test script is `vitest run`. `package.json:9`
 - Examples' ranges: `shop`, `wp-shop`, every `frameworks/*` and every `hosts/*` folder, each `package.json` under it outside installed and built folders. `test/examples.test.ts:21`, `test/examples.test.ts:48`

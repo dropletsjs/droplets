@@ -312,9 +312,9 @@ renderer under `testing/`.
 - `rendererConformance` takes the host's children as out of sight when their container is hidden under the element, or sits in a marker a shadow-DOM component leaves unslotted. `src/testing/conformance.ts:938`
 - `fakeRenderer()` is named `fake` and handles `.fake.js`. `src/testing/fake-renderer/index.ts:31`
 - `createServerApp` throws when the SSR bundle exports neither `renderDroplet` nor a default. `src/server/app.ts:92`
-- `cors` allowing every origin warns once under `vite dev` (`devLog`); `createServerApp` warns about nothing. `src/runtime/app.ts:865`, `src/runtime/dev-log.ts:68`
+- `cors` allowing every origin warns once under `vite dev` (`devLog`); `createServerApp` warns about nothing. `src/runtime/app.ts:869`, `src/runtime/dev-log.ts:68`
 - `createServerApp` mounts `/assets/*` on the adapter's `assetHandler`. `src/server/app.ts:136`
-- `createServerApp` passes `fileHeaderTable(config)` to the app, which sets the matching rule's headers on every 2xx or 304 answer to a build file: `/index.js`, `/index.css`, `/assets/*` (`public/` and `prerendered/` included), `/droplets/<id>/client.js` and `style.css`. `src/server/app.ts:125`, `src/runtime/app.ts:1250`
+- `createServerApp` passes `fileHeaderTable(config)` to the app, which sets the matching rule's headers on every 2xx or 304 answer to a build file: `/index.js`, `/index.css`, `/assets/*` (`public/` and `prerendered/` included), `/droplets/<id>/client.js` and `style.css`. `src/server/app.ts:125`, `src/runtime/app.ts:1254`
 - `fileHeaderTable(config)` is an ordered list of `{ path, headers }`: a `:name` segment matches one non-empty segment, a final `*` a non-empty rest; a narrower pattern comes after the wider one it refines, and a path takes the last rule that matches, all its headers and no other header the table names. `src/runtime/file-headers.ts:12`, `src/runtime/file-headers.ts:30`, `src/runtime/file-headers.ts:53`, `src/runtime/file-headers.ts:69`, `src/runtime/file-headers.ts:80`
 - `fileHeaderTable(config)` reads `publicCacheControl` and `fragmentCacheControl`; `/index.js` and `/index.css` are `no-store`, `/assets/*`, `client.js` and `style.css` `public, max-age=2592000, immutable`, `/assets/prerendered/*` `fragmentCacheControl` with `no-transform` (`withNoTransform`, as the live fragment); every rule carries `Access-Control-Allow-Origin: *` and `X-Content-Type-Options: nosniff`. `src/runtime/file-headers.ts:18`, `src/runtime/file-headers.ts:23`, `src/runtime/file-headers.ts:30`, `src/runtime/file-headers.ts:43`
 - `fileHeaderTable` and `fileHeadersFor` are internal; an adapter gets the table as `fileHeaders` in `afterBuild`, and `createServerApp` applies it. Only the `FileHeaderRule` type is exported from `@dropletsjs/droplets`, as the type of that field. `src/index.ts:86`, `src/adapters.ts:64`, `src/vite/plugin.ts:614`
@@ -324,36 +324,36 @@ renderer under `testing/`.
 - `createPrerenderedLoader` reads each droplet's `index.json` once and each render on demand. `src/server/prerendered.ts:67`, `src/server/prerendered.ts:72`
 - `createPrerenderedLoader` reads nothing for a droplet name that is not one path segment (`""`, `.`, `..`, `/`, `\`, NUL). `src/server/prerendered.ts:40`
 - `createPrerenderedLoader` looks a props key up with `Object.hasOwn`; a malformed file counts as no render. `src/server/prerendered.ts:78`, `src/server/prerendered.ts:54`
-- Script droplet renderer is built in, named `script`, for `+droplet.script.ts` and `+droplet.script.js`; core adds it after the user's renderers. `src/renderer.ts:635`, `src/renderer.ts:637`, `src/script/index.ts:79`
+- Script droplet renderer is built in, named `script`, for `+droplet.script.ts` and `+droplet.script.js`; core adds it after the user's renderers. `src/renderer.ts:650`, `src/renderer.ts:652`, `src/script/index.ts:79`
 - Script droplet is client only: `ssr` false, `hydrate` true, `prerender` false, whatever the file exports. `src/script/index.ts:43`, `src/script/index.ts:62`
 - Script droplet flag never fails the build: `hydrate = true` warns `script-hydrate-locked` (`exports hydrate = true; a script droplet is always hydrated (locked to true)`), any other flag `script-flag-ignored` (`exports <name> = <value>; this is ignored, a script droplet is client only`), with the value as the file writes it when it is no literal (`ssr = !dev`), never the generic `must be a literal` warning. `src/script/index.ts:58`, `src/script/index.ts:59`, `src/script/index.ts:60`
 - Script droplet flag warnings come once per file and flag, across rescans and environments; non-flag exports say nothing. `src/script/index.ts:46`, `src/script/index.ts:56`, `src/core/flags.ts:197`
 - `djs add --framework script` writes no flag and refuses `--target` and `--hydrate`. `src/add/flags.ts:51`, `src/add/add.ts:258`, `src/add/add.ts:264`
 - Script droplet server render is `""`: the fragment is the element, its data payload and an empty content root. `src/script/server.ts:9`
 - Script droplet `hydrate` is `mount`; `mount` throws when the file has no default function. `src/script/client.ts:48`, `src/script/client.ts:36`
-- Renderer flag defaults: `ssr` true, `hydrate` true, `prerender` false. `src/renderer.ts:612`
-- Renderer `parseHydrateMode` takes `true`, `false`, `"visible"` or `"interactive"` in either quotes; anything else is `undefined`. `src/renderer.ts:602`
-- Renderer extensions core owns, never a renderer's: `.ts`, `.js`, `.server.ts`, `.server.js`, `.d.ts`. `src/renderer.ts:622`
-- `validateRenderers` throws for a missing name, a duplicate name, no extensions, an extension without a dot, a core or script suffix, a shared extension where a renderer lists no `packages`, a missing `server`/`client` path. `src/renderer.ts:644`
-- `RENDERER_QUERY` is `droplets-renderer`: `…/Button.tsx?droplets-renderer=solid` marks a module for one renderer. `src/renderer.ts:589`
+- Renderer flag defaults: `ssr` true, `hydrate` true, `prerender` false. `src/renderer.ts:627`
+- Renderer `parseHydrateMode` takes `true`, `false`, `"visible"` or `"interactive"` in either quotes; anything else is `undefined`. `src/renderer.ts:617`
+- Renderer extensions core owns, never a renderer's: `.ts`, `.js`, `.server.ts`, `.server.js`, `.d.ts`. `src/renderer.ts:637`
+- `validateRenderers` throws for a missing name, a duplicate name, no extensions, an extension without a dot, a core or script suffix, a shared extension where a renderer lists no `packages`, a missing `server`/`client` path. `src/renderer.ts:659`
+- `RENDERER_QUERY` is `droplets-renderer`: `…/Button.tsx?droplets-renderer=solid` marks a module for one renderer. `src/renderer.ts:604`
 - Adapter contract `DropletsAdapter`: `name`, `serverEntry`, `serverFile`, `separateSsrBundle`, optional `noExternal`, `environment`, `afterBuild`, `preview`. `src/adapters.ts:11`
 - `AdapterBuildContext`, what `afterBuild` gets: `root`, `outDir`, `manifestPath`, `serverPath`, the resolved `config` and `fileHeaders`, the file-header table of that config. `src/adapters.ts:48`, `src/adapters.ts:58`, `src/adapters.ts:64`
 - `vite build` without an adapter throws, naming `@dropletsjs/adapter-node`. `src/vite/build.ts:121`
-- Health route answers `ok` and is mounted before `handle`. `src/runtime/app.ts:955`
-- `handle` never runs for `/index.js`, `/index.css`, `/env.js` and `/assets/*`. `src/runtime/app.ts:373`, `src/runtime/app.ts:1004`
-- Routes: `/` `src/runtime/app.ts:1306`, `/index.js` `src/runtime/app.ts:1141`, `/index.css` `src/runtime/app.ts:1169`, `style.css` `src/runtime/app.ts:1182`, `client.js` `src/runtime/app.ts:1198`, `_data` `src/runtime/app.ts:1521`, the fragment `src/runtime/app.ts:1930`, `/api` `src/runtime/app.ts:1750`
-- `_data` answers `405` with `allow: GET, POST` for `PUT`, `PATCH`, `DELETE`. `src/runtime/app.ts:1515`
+- Health route answers `ok` and is mounted before `handle`. `src/runtime/app.ts:959`
+- `handle` never runs for `/index.js`, `/index.css`, `/env.js` and `/assets/*`. `src/runtime/app.ts:377`, `src/runtime/app.ts:1008`
+- Routes: `/` `src/runtime/app.ts:1310`, `/index.js` `src/runtime/app.ts:1145`, `/index.css` `src/runtime/app.ts:1173`, `style.css` `src/runtime/app.ts:1186`, `client.js` `src/runtime/app.ts:1202`, `_data` `src/runtime/app.ts:1534`, the fragment `src/runtime/app.ts:1961`, `/api` `src/runtime/app.ts:1777`
+- `_data` answers `405` with `allow: GET, POST` for `PUT`, `PATCH`, `DELETE`. `src/runtime/app.ts:1528`
 - `fragmentCacheControl` defaults to `private, no-store, no-transform`. `src/core/config.ts:266`
-- Every fragment and `_data` answer but a redirect and a form action's JSON carries `no-transform` in `Cache-Control`: added once (any case) to the value it has, alone when it has none, an error answer included. `src/runtime/app.ts:1078`, `src/runtime/compress.ts:40`
+- Every fragment and `_data` answer but a redirect and a form action's JSON carries `no-transform` in `Cache-Control`: added once (any case) to the value it has, alone when it has none, an error answer included. `src/runtime/app.ts:1082`, `src/runtime/compress.ts:40`
 - Those answers are gzipped with `CompressionStream` when `Accept-Encoding` takes gzip (`gzip`, `x-gzip` or `*` with a weight above 0; `gzip;q=0` refuses) and the body is 1024 bytes or more, by `Content-Length` or else by reading its first 1024 bytes; never for `HEAD`, a `204`/`205`/`304`, or an answer with a `Content-Encoding`; `Content-Length` is dropped and a streamed body stays streamed. `src/runtime/compress.ts:9`, `src/runtime/compress.ts:17`, `src/runtime/compress.ts:100`
-- They vary on `accept-encoding`, after the host headers, compressed or not. `src/runtime/app.ts:1091`
+- They vary on `accept-encoding`, after the host headers, compressed or not. `src/runtime/app.ts:1095`
 - A gzipped answer is built with `encodeBody: "manual"`: Workers would gzip it again by its `Content-Encoding`; other runtimes ignore the option. `src/runtime/compress.ts:125`
 - `event.fetch` sends an internal request without `Accept-Encoding`, so a fragment comes back decoded as from `fetch`. `src/runtime/event-fetch.ts:78`
 - Under `vite dev`, a gzipped fragment that gets `data-droplet-context` is decoded first and answered plain. `src/vite/dev.ts:60`
-- Droplet file URLs (the stylesheet, `client.js`, the `Link` preloads) are built on the request's droplet location. `src/runtime/app.ts:1565`
-- `style.css` imports each stylesheet as `../../<file>`, relative to itself. `src/runtime/app.ts:342`
-- Dev element code enters production code through one gate: `if (import.meta.env.DEV) installDevElement(...)`. `src/runtime/entry-client.ts:1537`
-- Client module dev hooks (`update`, the HMR fallback) are emitted only under `vite dev` or a non-production build. `src/vite/virtual.ts:807`
+- Droplet file URLs (the stylesheet, `client.js`, the `Link` preloads) are built on the request's droplet location. `src/runtime/app.ts:1578`
+- `style.css` imports each stylesheet as `../../<file>`, relative to itself. `src/runtime/app.ts:346`
+- Dev element code enters production code through one gate: `if (import.meta.env.DEV) installDevElement(...)`. `src/runtime/entry-client.ts:1551`
+- Client module dev hooks (`update`, the HMR fallback) are emitted only under `vite dev` or a non-production build. `src/vite/virtual.ts:808`
 - Build hash is random per plugin instance, so per build environment; the entry module is named `assets/index.[hash].js`, not after it. `src/vite/state.ts:85`, `src/vite/build.ts:38`
 - Dev serves no droplet stylesheets: a `hydrate = false` droplet renders without its component styles in dev. `src/vite/dev.ts:401`
 - Flags are read from the droplet's component only; flags `+error.*` declares warn in dev and are ignored. `src/core/discover.ts:182`, `src/core/discover.ts:214`

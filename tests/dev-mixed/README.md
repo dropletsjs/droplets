@@ -163,9 +163,9 @@ droplet lists of both tests.
 - Load edit updates data and keeps the count without a fragment request. `test/dev.test.ts:437`
 - Render contract `hydrate` false to true hydrates live, with a `status` toast and no Reload button. `test/dev.test.ts:406`
 - Render contract `hydrate` on to false and `ssr` false to true show an `alertdialog` toast with Reload page. `test/dev.test.ts:423`, `test/dev.test.ts:438`
-- Render contract toasts: never more than three at once; a newer notice for the same flag replaces the older. `test/dev.test.ts:516`, `test/dev.test.ts:505`
+- Render contract toasts: never more than three at once; a newer notice for the same flag replaces the older. `test/dev.test.ts:521`, `test/dev.test.ts:510`
 - Render contract notice goes to the dev tool, not a toast, with `?injectTool=true`. `test/dev.test.ts:466`
-- `index.js?strategy=remount` remounts React from a fresh fragment. `test/dev.test.ts:480`
+- `index.js?strategy=remount` remounts React from a fresh fragment. `test/dev.test.ts:485`
 - `dev.strategy` defaults to `"hmr"`. `../../packages/droplets/src/core/config.ts:546`
 - Test timeout 60 s, hook timeout 120 s. `vitest.config.ts:7`
 - Test script is `vitest run`. `package.json:9`

@@ -131,7 +131,7 @@ through `mount`).
 ## Facts
 
 - `honoJsx()` returns the renderer named `hono-jsx`, claiming `.tsx` and `.jsx`. `src/index.ts:72`, `src/index.ts:73`
-- `honoJsx()` packages are `hono/jsx` and `@dropletsjs/renderer-hono-jsx`, not `hono`: importing `hono` does not make a file Hono JSX's. `src/index.ts:75`, `../../droplets/src/renderer.ts:714`
+- `honoJsx()` packages are `hono/jsx` and `@dropletsjs/renderer-hono-jsx`, not `hono`: importing `hono` does not make a file Hono JSX's. `src/index.ts:75`, `../../droplets/src/renderer.ts:729`
 - `honoJsx()` componentTypes is `@dropletsjs/renderer-hono-jsx`: `./$types` takes `DropletProps` and `DropletErrorProps` from this package. `src/index.ts:76`, `../../droplets/src/vite/sync-types.ts:47`
 - `honoJsx({ plugin: false })` adds no Vite plugin. `src/index.ts:78`
 - `honoJsx()` passes core's scope filter to its plugin as `include` (another renderer shares `.tsx`). `src/index.ts:78`
