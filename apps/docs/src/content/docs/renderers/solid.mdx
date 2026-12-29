@@ -1,16 +1,18 @@
 ---
 title: Solid
-description: "Solid droplets: djs add, +droplet.tsx, which .tsx files are Solid's, resources of data, hydration keyed per render, error pages, with a live droplet."
+description: "Solid 2 droplets: what to install, +droplet.tsx, async data with createMemo, Loading and Errored, forms, error pages, hot updates, the limits, and Solid 1.9, with a live droplet."
 tableOfContents: false
 ---
 
 import AddRenderer from "../../../components/AddRenderer.astro";
 import RendererDemo from "../../../components/RendererDemo.astro";
 
-Solid components, rendered on the server and hydrated with Solid's own
+Solid 2 components, rendered on the server and hydrated with Solid's own
 hydration, keyed by each render. The droplet below is a Solid component
 served by the demo server: its load sets the start, Solid renders it to HTML,
-and the button works once the bundle hydrates it.
+and the button works once the bundle hydrates it. The demo is still on Solid
+1.9: in Solid 2, its `createResource` is a `createMemo` and its `onMount` an
+`onSettled`.
 
 <RendererDemo id="counter-solid" />
 
@@ -18,9 +20,29 @@ and the button works once the bundle hydrates it.
 
 <AddRenderer framework="solid" brief />
 
-The renderer works with Solid 1.9. `vite-plugin-solid` compiles the
-components and is the project's own dev dependency: a project that upgrades
-the renderer from 1.0 installs it once, with `npm install -D vite-plugin-solid`.
+`solid()` uses the Solid your project has installed: Solid 2, as on this page,
+or [Solid 1.9](#solid-19). `@solidjs/vite-plugin` compiles the components, and
+the renderer runs it for you:
+
+```ts
+// vite.config.ts
+import { defineConfig } from "vite";
+import { droplets } from "@dropletsjs/droplets/vite";
+import { node } from "@dropletsjs/adapter-node";
+import { solid } from "@dropletsjs/renderer-solid";
+
+export default defineConfig({
+  plugins: [droplets({ adapter: node(), renderers: [solid()] })],
+});
+```
+
+A missing or unsupported package stops `vite dev` and `vite build` with a
+message that names what to install:
+[`solid-not-installed`](/errors/solid-not-installed/),
+[`solid-web-not-installed`](/errors/solid-web-not-installed/),
+[`solid-plugin-not-installed`](/errors/solid-plugin-not-installed/),
+[`solid-plugin-unsupported`](/errors/solid-plugin-unsupported/) or
+[`solid-version-unsupported`](/errors/solid-version-unsupported/).
 
 ## The files
 
@@ -30,29 +52,39 @@ the renderer from 1.0 installs it once, with `npm install -D vite-plugin-solid`.
 | `+error.tsx`, `+error.jsx` | The error page, optional. |
 | `+droplet.ts`, `+droplet.server.ts` | The loads, as for every framework: [Writing droplets](/guides/writing-droplets/#the-load-chain). |
 
-**Which `.tsx` files are Solid's.** When Solid is the only `.tsx`
-framework in `renderers`, all of them. Next to React, Preact or Hono JSX, a droplet file is
-Solid's when it imports `solid-js` or `@dropletsjs/renderer-solid`, a subpath included (`solid-js/store`), or carries a `/** @jsxImportSource solid-js */`
-comment (`djs add` writes one at the top of every Solid component), and
-names no other `.tsx` framework. See
-[Which renderer a `.tsx` file belongs to](/renderers/#which-renderer-a-tsx-file-belongs-to).
+A first droplet, with a load, the component and its error page:
+
+```ts
+// src/droplets/hello/+droplet.server.ts
+import type { HandleDropletError } from "$droplets/server";
+import type { LoadEvent } from "./$types";
+
+export const load = ({ props }: LoadEvent) => {
+  const who = typeof props["who"] === "string" ? props["who"] : "world";
+  return { greeting: `Hello ${who}!` };
+};
+
+/** What +error.tsx shows; the error itself stays on the server. */
+export const handleError = (() => ({
+  error: { message: "The greeting is not available." },
+})) satisfies HandleDropletError;
+```
 
 ```tsx
 // src/droplets/hello/+droplet.tsx
-import { createResource, createSignal } from "solid-js";
+import { createMemo, createSignal } from "solid-js";
 import type { DropletProps } from "./$types";
 
 export const hydrate = true;
 
 export default function Hello(props: DropletProps) {
   const [clicks, setClicks] = createSignal(0);
-  // A value when hydrating, a promise when mounted from scratch.
-  const data = props.data;
-  const value = data instanceof Promise ? createResource(() => data)[0] : () => data;
+  // A value when hydrating, a promise when mounted from scratch: a memo awaits either.
+  const data = createMemo(() => props.data);
   return (
     <>
-      <h1>{value()?.greeting}</h1>
-      <button onClick={() => setClicks(clicks() + 1)}>{clicks()}</button>
+      <h1>{data().greeting}</h1>
+      <button type="button" onClick={() => setClicks((n) => n + 1)}>{clicks()}</button>
       {props.children}
     </>
   );
@@ -61,7 +93,7 @@ export default function Hello(props: DropletProps) {
 
 ```tsx
 // src/droplets/hello/+error.tsx
-/** @jsxImportSource solid-js */
+/** @jsxImportSource @solidjs/web */
 import type { DropletErrorProps } from "./$types";
 
 export default function HelloError(props: DropletErrorProps) {
@@ -74,6 +106,202 @@ export default function HelloError(props: DropletErrorProps) {
 }
 ```
 
+**Which `.tsx` files are Solid's.** When Solid is the only `.tsx`
+framework in `renderers`, all of them. Next to React, Preact or Hono JSX, a
+droplet file is Solid's when it imports `solid-js`, `@solidjs/web` or
+`@dropletsjs/renderer-solid`, a subpath included
+(`@dropletsjs/renderer-solid/form`), or carries a
+`/** @jsxImportSource @solidjs/web */` comment (`djs add` writes one at the
+top of every Solid component), and names no other `.tsx` framework. See
+[Which renderer a `.tsx` file belongs to](/renderers/#which-renderer-a-tsx-file-belongs-to).
+
+In such a project `tsconfig.json` names one framework's `jsxImportSource`.
+Put the comment in every Solid file with JSX when it names another's, shared
+components included, so TypeScript checks the file against Solid's types:
+
+```tsx
+// src/lib/solid/Card.tsx
+/** @jsxImportSource @solidjs/web */
+import type { Element } from "solid-js";
+
+export function Card(props: { title: string; children?: Element }) {
+  return (
+    <section class="card">
+      <h2>{props.title}</h2>
+      {props.children}
+    </section>
+  );
+}
+```
+
+## Async data
+
+In Solid 2 a memo may return a promise. Reading it waits: `<Loading>` shows
+its fallback until the value is there, `<Errored>` shows its own when the
+promise rejects. That covers `props.data`, a promise when the droplet mounts
+from scratch, and data the component fetches itself:
+
+```ts
+// src/lib/reviews.ts
+import droplet from "$droplets/drop";
+
+export type Review = { id: number; text: string };
+
+export async function listReviews(page: number): Promise<Review[]> {
+  const response = await fetch(droplet.url(`/api/reviews?page=${page}`));
+  if (!response.ok) throw new Error(`reviews: HTTP ${response.status}`);
+  return (await response.json()) as Review[];
+}
+```
+
+```tsx
+// src/droplets/reviews/+droplet.tsx
+/** @jsxImportSource @solidjs/web */
+import { createMemo, createSignal, Errored, For, Loading } from "solid-js";
+import { listReviews } from "../../lib/reviews.ts";
+
+export default function Reviews() {
+  const [page, setPage] = createSignal(1);
+  // Runs again when `page` changes.
+  const reviews = createMemo(() => listReviews(page()));
+  return (
+    <Errored fallback={<p>The reviews are not available right now.</p>}>
+      <Loading fallback={<p>Loading…</p>}>
+        <ul>
+          <For each={reviews()}>{(review) => <li>{review.text}</li>}</For>
+        </ul>
+        <button type="button" onClick={() => setPage((n) => n + 1)}>Next page</button>
+      </Loading>
+    </Errored>
+  );
+}
+```
+
+- **On the server** the render waits for the promises, within
+  [`render.timeout`](/guides/errors/#timeouts), and the HTML has the reviews,
+  not the fallback.
+- **When it hydrates**, the component starts from the values the server got.
+  They travel in the fragment's payload, all of what the promise resolved to
+  and not only what the HTML shows, so resolve to nothing the page may not
+  see. They follow
+  [What data can be](/guides/writing-droplets/#what-data-can-be). Solid still
+  calls the function once, to learn which signals it reads, and drops the
+  result: a `fetch` it makes right away is not sent.
+- **When `page` changes**, the current reviews stay until the next ones are
+  in; the fallback is for the first time only.
+
+A load in `+droplet.server.ts` stays the shorter way for data the server has:
+it reads the database directly, and `handleError` decides what a failure shows.
+
+## In the browser only
+
+`onSettled` runs in the browser alone, once the component is hydrated or
+mounted. What it returns runs when the droplet goes:
+
+```tsx
+// src/droplets/clock/+droplet.tsx
+/** @jsxImportSource @solidjs/web */
+import { createSignal, onSettled } from "solid-js";
+
+export default function Clock() {
+  const [now, setNow] = createSignal("");
+  onSettled(() => {
+    const timer = setInterval(() => setNow(new Date().toLocaleTimeString()), 1000);
+    return () => clearInterval(timer);
+  });
+  return <time>{now()}</time>;
+}
+```
+
+## Forms
+
+A form posts to an [action](/guides/actions/) of `+droplet.server.ts`. With
+`ref={enhanceDropletForm(options)}` it goes by `fetch` and the result shows
+in place:
+
+```ts
+// src/droplets/cart/+droplet.server.ts
+import { fail } from "$droplets/server";
+import type { ActionEvent } from "./$types";
+
+const items: string[] = []; // your database
+
+export const load = () => ({ items: [...items] });
+
+export const actions = {
+  add: async ({ request }: ActionEvent) => {
+    const item = String((await request.formData()).get("item") ?? "").trim();
+    if (!item) return fail(400, { message: "Name an item." });
+    items.push(item);
+    return { message: `${item} is in the cart.` };
+  },
+};
+```
+
+```tsx
+// src/droplets/cart/+droplet.tsx
+/** @jsxImportSource @solidjs/web */
+import { createMemo, For, Show } from "solid-js";
+import { actionUrl } from "$droplets/form";
+import { enhanceDropletForm } from "@dropletsjs/renderer-solid/form";
+import type { DropletActions, DropletProps } from "./$types";
+
+export default function Cart(props: DropletProps) {
+  // In the component's body: actionUrl() knows the droplet while it renders.
+  const add = actionUrl<DropletActions>("add");
+  const data = createMemo(() => props.data);
+  return (
+    <form method="post" action={add} ref={enhanceDropletForm<DropletActions>({ action: "add" })}>
+      <ul>
+        <For each={data().items}>{(item) => <li>{item}</li>}</For>
+      </ul>
+      <input name="item" />
+      <button type="submit">Add</button>
+      <Show when={props.form}>{(form) => <p role="status">{form().message}</p>}</Show>
+    </form>
+  );
+}
+```
+
+Always call it, `ref={enhanceDropletForm()}` without options. Options given as
+an object stay what they were when the form was created. Options that depend on
+signals go in as a function, read at each submit:
+
+```tsx
+// src/droplets/note/+droplet.tsx
+/** @jsxImportSource @solidjs/web */
+import { createSignal } from "solid-js";
+import { actionUrl } from "$droplets/form";
+import { enhanceDropletForm } from "@dropletsjs/renderer-solid/form";
+import type { DropletActions } from "./$types";
+
+export default function Note() {
+  const save = actionUrl<DropletActions>("save");
+  const [color, setColor] = createSignal("yellow");
+  const [saved, setSaved] = createSignal("");
+  const options = () => {
+    const current = color();
+    return {
+      action: "save" as const,
+      onSubmit: ({ formData }: { formData: FormData }) => formData.set("color", current),
+      onResult: () => {
+        setSaved(current);
+      },
+    };
+  };
+  return (
+    <form method="post" action={save} ref={enhanceDropletForm<DropletActions>(options)}>
+      <button type="button" onClick={() => setColor("blue")}>Blue</button>
+      <button type="submit">Save</button>
+      <output>{saved()}</output>
+    </form>
+  );
+}
+```
+
+The other options and what an enhanced form takes over are in
+[Actions](/guides/actions/#enhancing-a-form).
+
 ## What it supports
 
 | | |
@@ -81,7 +309,7 @@ export default function HelloError(props: DropletErrorProps) {
 | Server rendering | yes: `ssr = true`, the default; `ssr = false` mounts it in the browser only |
 | `hydrate` | `true` (the default), `"visible"`, `"interactive"`, `false` |
 | Prerendering | yes: `prerender = true` with `entries` |
-| Forms | the directive `use:enhanceDropletForm` of `@dropletsjs/renderer-solid/form` |
+| Forms | `ref={enhanceDropletForm(options)}` of `@dropletsjs/renderer-solid/form` |
 
 Two mistakes stop `vite build`, and the `vite dev` server reports them
 too, each with a message that says what to change:
@@ -111,31 +339,159 @@ Flags are read from `+droplet.tsx` alone. A flag that is not a literal
 `vite dev` and `vite build`; a flag exported from `+droplet.ts` or
 `+droplet.server.ts` is ignored.
 
+## Coming from Solid 1.9
+
+Much of the API has a new name or shape, and TypeScript reports most of it.
+Two changes surprise in code that still compiles:
+
+- **A signal reads its old value until the update is applied**, a microtask
+  later. Pass the new value on instead of reading it back, or call `flush()`
+  first:
+
+  ```ts
+  setSize(20);
+  size(); // still 10
+  flush();
+  size(); // 20
+  ```
+
+- **A `true` attribute renders empty.** `data-open={true}` is `data-open=""`,
+  not `data-open="true"`, and `false` leaves the attribute out. CSS and tests
+  that look for `[data-open="true"]` need `[data-open]`, or
+  `data-open={String(open())}`. ARIA attributes take the string:
+  `aria-expanded={open() ? "true" : "false"}`.
+
 ## Specifics
 
-- **Data as a promise:** a resource of it suspends; one that rejects reaches
-  the renderer's error boundary, which shows `+error.tsx`. The crash droplet
-  on [Errors](/guides/errors/) is a Solid droplet with an error page.
+- **Props** are live: read `props.data` in JSX or in a memo, never by
+  destructuring `props`, which reads it once.
 - **Hydration** is keyed by the droplet's render id, so several Solid
   droplets on one page hydrate independently. The renderer sets up Solid's
-  hydration state itself; hosts need no hydration script.
-- **Children:** `props.children` renders the host's content.
+  hydration state itself, and no script of Solid's is in the HTML; hosts need
+  no hydration script.
+- **Children:** `props.children` renders the host's content, in
+  `+droplet.tsx` and in `+error.tsx`.
 - **Styles:** imported CSS goes to the droplet's stylesheet. Attributes are
   HTML's: `class`, `for`.
-- **Forms:** `const add = actionUrl("add")` with `actionUrl` of
-  `$droplets/form`, then `<form method="post" action={add}>`; the directive
-  needs `enhanceDropletForm` in scope (`void enhanceDropletForm;`).
-- **Options:** `solid({ vitePlugin })` passes options to `vite-plugin-solid`;
-  `ssr` is always on, and `solid.hydratable` must stay at its default. With
-  `solid({ plugin: false })` you register `vite-plugin-solid` yourself, with
-  `ssr: true`.
+- **Error page:** `+error.tsx` shows when a load fails, when the component
+  throws while the server renders it, and, in a droplet mounted from scratch,
+  when `data` rejects or the component throws. It does not cover later updates
+  of a hydrated droplet: see [Limits](#limits). The crash droplet on
+  [Errors](/guides/errors/) is a live one, still on Solid 1.9.
 - **Hot updates.** Under `vite dev`, with `dev.strategy: "hmr"` (the
-  default), an edit to a component goes through solid-refresh, which swaps
-  the component in place and creates it again: its signals start over. An
-  edit to the load brings new `data` to the live component, its state kept,
-  when the component reads `props.data` where Solid tracks it (in JSX, a
-  memo). A component that reads it once at setup, or wraps the first
-  promise in a resource, keeps the old data until its next edit. See [Hot updates](/guides/development/#hot-updates).
+  default), an edit to a component swaps it in place and creates it again:
+  its signals start over. An edit to a load brings new `data` to the live
+  component, its state kept, when the component reads `props.data` where
+  Solid tracks it (in JSX, a memo). See
+  [Hot updates](/guides/development/#hot-updates).
+- **Cloudflare Workers:** turn on
+  [`nodejs_compat`](/guides/deployment/#cloudflare-workers), as for every
+  droplets Worker: it keeps overlapping requests apart. Solid 2 needs no other
+  flag.
+- **Options:** `solid({ vitePlugin })` passes options to
+  `@solidjs/vite-plugin`; `ssr` and `solid.hydratable` are the renderer's.
+  With `solid({ plugin: false })` you register the plugin yourself, as
+  `solidPlugin({ solid: { hydratable: true } })`. That also brings the parts
+  the renderer leaves out, its diagnostics and performance tracks; an edit to
+  a load then reloads the page.
+
+## Limits
+
+- **An error that no boundary takes stops every Solid 2 droplet on the page.**
+  When an update throws (in a memo or an effect) and no `<Errored>` is around
+  it, Solid 2 stops updating the whole page, the other Solid droplets
+  included; droplets in other frameworks go on. A hydrated droplet has no
+  boundary of the renderer's around it, with or without `+error.tsx`, so put
+  an `<Errored>` around what can fail. An error in a droplet's first render
+  stops nothing else.
+- **`<Loading>` alone does not contain a failure.** A memo that rejects on the
+  server under `<Loading>` without an `<Errored>` leaves that part of the HTML
+  empty, and stops the page's Solid droplets as above when it hydrates. Put
+  the `<Errored>` outside the `<Loading>`, as in [Async data](#async-data).
+- **An async iterable cannot be sent.** A memo that returns one works in the
+  browser, but on the server the droplet renders its error page: only plain
+  data travels in the payload. Return a promise, or set `ssr = false`.
+- **`lazy()` throws on the server.** Droplets have no asset manifest for it.
+  Import the component as usual, or render the lazy one after `onSettled`, or
+  in a droplet with `ssr = false`.
+
+## Errors in production
+
+What a component throws may hold a secret, so in production an error taken by
+a component's own `<Errored>` on the server reaches the browser as
+`Internal Server Error`, in the HTML and in the payload. The server logs the
+real one after a
+[`solid-error-contained`](/errors/solid-error-contained/) message. Under
+`vite dev` the page shows the real message.
+
+`configureServerErrors` of `@solidjs/web` takes both over: its `onError` gets
+the real error, nothing more is logged for it, and what it returns goes to the
+browser in its place.
+
+```ts
+// src/hooks.server.ts
+import { configureServerErrors } from "@solidjs/web";
+
+configureServerErrors({
+  onError: (error, { handling }) => {
+    console.error("solid", handling, error); // your logger
+    return new Error("Not available right now."); // nothing returned: the generic message
+  },
+});
+```
+
+An error that fails the whole render goes to `+error.tsx` instead, with what
+`handleError` returns; see [Errors](/guides/errors/).
+
+## Solid 1.9
+
+Solid 1.9 still works, as legacy: a project that has `solid-js` 1.9 keeps it,
+and new projects start on Solid 2. What differs from this page:
+
+- **The compile plugin** is `vite-plugin-solid`, which the project installs
+  itself. Renderer versions before 1.1.0 brought it along, so upgrading to
+  1.1.0 takes one more command:
+
+  ```bash
+  npm install -D "vite-plugin-solid@^2.11.0"
+  ```
+
+- **`djs add`** keeps the project on 1.9: it writes 1.9 components and never
+  installs Solid 2.
+- **JSX types** come from `solid-js`: `"jsxImportSource": "solid-js"`, in
+  `tsconfig.json` or in the comment.
+- **Data as a promise** needs a resource, and the server does not wait for the
+  component's own async work:
+
+  ```tsx
+  // src/droplets/cart/+droplet.tsx
+  /** @jsxImportSource solid-js */
+  import { createResource, For } from "solid-js";
+  import { actionUrl } from "$droplets/form";
+  import { enhanceDropletForm } from "@dropletsjs/renderer-solid/form";
+  import type { DropletActions, DropletProps } from "./$types";
+
+  void enhanceDropletForm; // `use:` needs it in scope
+
+  export default function Cart(props: DropletProps) {
+    const add = actionUrl<DropletActions>("add");
+    const data = props.data;
+    const value = data instanceof Promise ? createResource(() => data)[0] : () => data;
+    return (
+      <form method="post" action={add} use:enhanceDropletForm={{ action: "add" }}>
+        <ul>
+          <For each={value()?.items}>{(item) => <li>{item}</li>}</For>
+        </ul>
+        <input name="item" />
+        <button type="submit">Add</button>
+      </form>
+    );
+  }
+  ```
+
+- **Forms** use the directive above, `use:enhanceDropletForm={options}`.
+- **`solid({ plugin: false })`** needs `vite-plugin-solid` with `ssr: true`.
+- The limits above are Solid 2's.
 
 ## The example
 
