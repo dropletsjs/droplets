@@ -119,6 +119,54 @@ What ships is described by the guides at https://dropletsjs.dev; where the two d
 - `data-droplet-context` (an attribute) and `x-droplet-props` (a header) stay
   base64.
 
+## Solid 2, with Solid 1.9 as legacy (built in 1.1.0, decided 2026-12-19 to 2026-12-28)
+
+- **One renderer, the project's Solid.** `solid()` looks up `solid-js` from
+  Vite's root and takes the runtime of its major version, `src/solid-2/` or
+  `src/solid-1/`. No option names the version. A missing or unsupported
+  package is an error that names what to install.
+- **Solid 2 is the default**: the docs, the examples, `create-droplets` and
+  `djs add` are written for it. Solid 1.9 stays supported as it is, without
+  tests of its own, and is not promoted. `djs add` never raises a project's
+  version: where 1.9 is installed it writes 1.9. Few projects had many Solid
+  components yet, so moving now cost the least.
+- **The compile plugin is the project's.** `@solidjs/vite-plugin` and
+  `vite-plugin-solid` are both optional peers, as is `@solidjs/web`: one
+  package cannot depend on both without installing the wrong one for
+  everybody. A 1.9 project therefore installs `vite-plugin-solid` itself when
+  it upgrades, a breaking change. The renderer runs the plugin's parts that
+  compile components, their CSS modules and HMR, not the ones made for an app
+  with an `index.html`.
+- **No script of Solid's in the HTML.** The server awaits `renderToStream`
+  with `noScripts: true`, so async content is in the HTML. What hydration
+  needs from it, Solid's records, is taken from the render's serializer, sent
+  as plain data in the droplet's payload and put where Solid looks
+  (`_$HY.r`) only while that droplet hydrates. An error among them is its
+  message alone, rebuilt as an `Error` by the Solid renderer and not by a
+  built-in transport; in production Solid makes the message generic.
+- **The renderer contract gains optional `records`** for it: `render` returns
+  `{ html, records }`, `hydrate` reads `context.records`. They follow the
+  payload contract above, so an async iterable is refused.
+- **Late hydration.** `_$HY.done` is set to false before every `hydrate()`:
+  Solid marks the whole page as hydrated after the first one.
+- **Errors.** A mounted droplet with an error page renders inside `<Errored>`
+  and `<Loading>`, and `handleError` gets what was thrown as it was thrown.
+  Solid 2 stops the whole page's updates after an error no boundary takes.
+  When a first render throws, the renderer starts them again with
+  `resetErrorHalt()` (internal in Solid), or the error page would stay blank.
+  An error in a later update is left to the author's `<Errored>`.
+- **Forms.** `enhanceDropletForm` is one export for both: a ref on Solid 2,
+  `ref={enhanceDropletForm(options)}` or `(() => options)`, and the directive
+  on 1.9. Solid 2 has no `use:`. The options are read at each submit.
+- **Live props** are unchanged: only `vite dev` updates them, and Solid 2
+  applies them a microtask later, before paint.
+- **HMR** is the refresh built into `@solidjs/vite-plugin`. A component edit
+  starts its state over, as solid-refresh does on 1.9.
+- **Parts of Solid it does not document** (the serializer, `_$HY`,
+  `resetErrorHalt`) are used in `src/solid-2/` alone, each with a test of the
+  behaviour it gives.
+- `apps/demo` moves to Solid 2 after the release.
+
 ## Errors: one registry of codes, and `errorFormat` (built in 1.0.2, decided 2026-11-23)
 
 - Every framework message, error or warning, in `vite build`, `vite dev`,
@@ -861,7 +909,8 @@ must satisfy each rule below, and test it:
      capture it with `useState`, or pass `{ droplet, props }`.
      `ClientRenderContext.rendering(fn)` lets a renderer run a deferred
      mount as part of the render (Svelte's `mountSettled`).
-   - Solid's hydration keys are `<renderId>00`, the same on both sides.
+   - Solid's hydration keys start with the render id, the same on both sides
+     (the first is `<renderId>00` on Solid 1.9, `<renderId>0` on Solid 2).
    - The conformance kit: `enhance: "wrapper" | "attribute"`; a `plain` form checks that unenhanced forms post
      natively.
 5. Built: no-JS Post/Redirect/Get with the signed `__droplet_form_*`
