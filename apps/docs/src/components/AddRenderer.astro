@@ -9,7 +9,7 @@
  * renderers overview.
  */
 import { Code } from "@astrojs/starlight/components";
-import { FRAMEWORKS, packageName, type FrameworkName } from "../../../../packages/droplets/src/add/catalog.ts";
+import { FRAMEWORKS, type FrameworkName } from "../../../../packages/droplets/src/add/catalog.ts";
 import { addRenderer } from "../../../../packages/droplets/src/add/vite-config.ts";
 
 interface Props {
@@ -49,8 +49,8 @@ const install = [
 ];
 const flag = name === "hono-jsx" ? "hono-jsx" : name;
 const byHand = [
-  ...(framework.dependencies.length ? [`npm install ${framework.dependencies.map((spec) => packageName({ spec })).join(" ")}`] : []),
-  `npm install -D ${framework.package}${framework.devDependencies.length ? " " + framework.devDependencies.map((spec) => packageName({ spec })).join(" ") : ""}`,
+  ...(framework.dependencies.length ? [`npm install ${framework.dependencies.map((spec) => `"${spec}"`).join(" ")}`] : []),
+  `npm install -D ${framework.package}${framework.devDependencies.length ? " " + framework.devDependencies.map((spec) => `"${spec}"`).join(" ") : ""}`,
 ].join("\n");
 ---
 
