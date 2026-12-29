@@ -73,7 +73,7 @@ signed writes back and malformed answers. The real site is tested by
 - wp-shop builds for Node only; renderers Svelte, Vue, React, Solid, Hono JSX, Handlebars; Tailwind off. `vite.config.ts:20`, `vite.config.ts:21`, `vite.config.ts:22`
 - Droplets: `product-filter`, `product-library`, `product-card`, `product-page`, `product-comments`, `shopping-cart`, `toast-center`, `product-admin`; no `login`. `src/droplets/product-admin/+droplet.vue:1`
 - `product-page` is `ssr = true`, `hydrate = false`, `prerender = true`. `src/droplets/product-page/+droplet.hbs:2`
-- `product-comments` is `ssr = true`, `hydrate = "visible"`, `prerender = true`. `src/droplets/product-comments/+droplet.tsx:21`
+- `product-comments` is `ssr = true`, `hydrate = "visible"`, `prerender = true`. `src/droplets/product-comments/+droplet.tsx:18`
 - `product-filter` is `hydrate = "interactive"`; `product-card` is `hydrate = "visible"`. `src/droplets/product-filter/+droplet.tsx:14`, `src/droplets/product-card/+droplet.svelte:5`
 - `shopping-cart` and `toast-center` are `ssr = false`. `src/droplets/shopping-cart/+droplet.tsx:22`, `src/droplets/toast-center/+droplet.tsx:24`
 - Env variables `WP_INTERNAL_URL`, `WP_PUBLIC_URL`, `WP_SHOP_HOST_SECRET`, `WP_SHOP_SERVICE_SECRET`, `WP_SHOP_DATABASE` are private and read at runtime and at build. `src/env.ts:7`

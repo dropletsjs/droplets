@@ -100,7 +100,7 @@ rewrites their text with an LLM, a development tool run once: it needs
 - `product-card` is `ssr = true`, `hydrate = "visible"`. `src/droplets/product-card/+droplet.svelte:4`
 - `product-page` is `ssr = true`, `hydrate = false`, `prerender = true`. `src/droplets/product-page/+droplet.hbs:2`
 - `product-page` prerender entries are one `{ slug, v }` per product version. `src/droplets/product-page/+droplet.server.ts:15`
-- `product-comments` is `ssr = true`, `hydrate = "visible"`, `prerender = true`. `src/droplets/product-comments/+droplet.tsx:20`
+- `product-comments` is `ssr = true`, `hydrate = "visible"`, `prerender = true`. `src/droplets/product-comments/+droplet.tsx:17`
 - `product-comments` prerender entries are the `oldest`-order pages already full at build, for every page size. `src/lib/comment-entries.ts:12`, `src/droplets/product-comments/+droplet.server.ts:14`
 - `product-comments` props: `productId`, `order` (`oldest` default or `newest`), `page` (default 1), `showing` (10, 20, 25 or 50; default 10). `src/lib/schemas.ts:59`, `src/lib/schemas.ts:56`
 - `shopping-cart` is `ssr = false`, `hydrate = true`. `src/droplets/shopping-cart/+droplet.tsx:22`
