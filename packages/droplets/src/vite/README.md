@@ -106,7 +106,7 @@ restarts the server.
 - `droplets()` returns the virtual-modules plugin, the dev externalize plugin, the core `droplets` plugin, asset URLs, Tailwind, server-only, renderer graphs, then each renderer's own plugins, in that order. `plugin.ts:639`
 - `droplets()` options are `configFile`, `adapter`, `renderers` and `css`; nothing else is read. `plugin.ts:71`
 - `droplets()` appends the built-in script renderer after the user's renderers. `plugin.ts:255`
-- `droplets()` validates the renderers when it is called: two renderers claiming one extension without `packages` to tell them apart is an error. `plugin.ts:259`, `../renderer.ts:644`
+- `droplets()` validates the renderers when it is called: two renderers claiming one extension without `packages` to tell them apart is an error. `plugin.ts:259`, `../renderer.ts:659`
 - `config` hook loads `droplets.config.*`, the env state, discovers the droplets and writes `.droplets/`, in every `vite dev` and `vite build`. `plugin.ts:357`, `plugin.ts:362`, `plugin.ts:372`, `plugin.ts:376`
 - `config` hook: a `static` env variable without a value throws under `vite build` and only warns under `vite dev`. `plugin.ts:368`
 - `config` hook sets `appType: "custom"`. `plugin.ts:386`
@@ -179,11 +179,11 @@ restarts the server.
 - `/assets/prerendered/*` under `vite dev` answers `404` as plain text, `no-store`, with `prerenderedFileNotice` (files are written by `vite build` only, with `location` and `host` set; the live fragment `/droplets/<id>`; `vite build` and `vite preview` to test them), and warns it once per path; nothing is written there. `dev.ts:332`, `dev.ts:493`, `dev.ts:499`, `dev.ts:499`
 - `assetUrlsPlugin` is `sharedDuringBuild`: one location token nonce for every environment of a build. `assets.ts:144`
 - `buildHash` is 6 random hex characters, created per `droplets()` instance. `state.ts:85`, `state.ts:92`
-- `tokenNonce` is created per `droplets()` instance; each server bundle exports its own, `undefined` when the build fixes `location` and `host`. `state.ts:93`, `virtual.ts:297`, `virtual.ts:861`
+- `tokenNonce` is created per `droplets()` instance; each server bundle exports its own, `undefined` when the build fixes `location` and `host`. `state.ts:93`, `virtual.ts:297`, `virtual.ts:862`
 - Server bundles write `location` of the config in a build, else the instance's location token; `vite dev` always writes the token. `state.ts:215`
-- The prerender app takes `location` of the config: its renders hold it, not a token. `prerender.ts:180`
-- Prerender host fallback: the app gets `host` of the config, and an entry without `host` renders for it; else none (host-agnostic renders). `prerender.ts:181`, `prerender.ts:206`
-- `vite dev` ignores `host` of the config: an entry without `host` is host-agnostic there. `dev.ts:483`, `../runtime/entry-server.ts:314`
+- The prerender app takes `location` of the config: its renders hold it, not a token. `prerender.ts:182`
+- Prerender host fallback: the app gets `host` of the config, and an entry without `host` renders for it; else none (host-agnostic renders). `prerender.ts:183`, `prerender.ts:208`
+- `vite dev` ignores `host` of the config: an entry without `host` is host-agnostic there. `dev.ts:483`, `../runtime/entry-server.ts:322`
 - `hooks.server` files looked up: `src/hooks.server.ts`, `src/hooks.server.js` (`MODULE_EXTENSIONS`). `state.ts:167`
 - `hooks` files looked up: `src/hooks.ts`, `src/hooks.js` (`MODULE_EXTENSIONS`); `warnMisnamedModules` warns about `src/hooks.mts`, `.mjs`, `.cts`, `.cjs` too. `state.ts:173`, `state.ts:193`
 - `warnMisnamedModules`, from the `config` hook, warns once about a `src/hooks.server` or `src/importmap.server` spelled `.mts`, `.mjs`, `.cts` or `.cjs`: `is not loaded; name it src/hooks.server.ts or src/hooks.server.js`. `state.ts:191`, `plugin.ts:377`
@@ -191,42 +191,42 @@ restarts the server.
 - `importmap.server` files looked up: `src/importmap.server.ts`, `src/importmap.server.js`. `state.ts:180`
 - Virtual ids: `virtual:droplets`, `virtual:droplets-dev`, `virtual:droplet-client?name=<folder>`, `virtual:droplets-css`, `virtual:droplets-config`, `virtual:droplets-ssr`, `virtual:droplets-manifest`. `virtual.ts:43`, `virtual.ts:45`, `virtual.ts:63`, `virtual.ts:65`, `virtual.ts:67`, `virtual.ts:69`, `virtual.ts:71`
 - `$droplets/*` modules: `$droplets/env`, `$droplets/env/public`, `$droplets/env/private`, `$droplets/server`, `$droplets/drop`, `$droplets/form`. `virtual.ts:47`, `virtual.ts:49`, `virtual.ts:51`, `virtual.ts:53`, `virtual.ts:55`, `virtual.ts:57`
-- `$droplets/server` and `$droplets/env/private` are refused in the client environment and to any project file that is not a server file, on the server too. `virtual.ts:60`, `virtual.ts:815`
-- `$droplets/server` refusal message: `can only be imported by server files`, naming the importer. `virtual.ts:818`
-- `$droplets/server` resolves to `dist/runtime/server.js`. `virtual.ts:820`
+- `$droplets/server` and `$droplets/env/private` are refused in the client environment and to any project file that is not a server file, on the server too. `virtual.ts:60`, `virtual.ts:816`
+- `$droplets/server` refusal message: `can only be imported by server files`, naming the importer. `virtual.ts:819`
+- `$droplets/server` resolves to `dist/runtime/server.js`. `virtual.ts:821`
 - `@dropletsjs/droplets/server`, the bare package entry, is refused where `$droplets/server` is, by `server-only.ts` ahead of Vite's resolver (a `pre` plugin), in build and dev; `virtual.ts` keeps the two `$droplets/*` ids. `server-only.ts:87`, `server-only.ts:335`
-- `virtual:droplets-ssr` resolves to `dist/runtime/entry-server.js`, and `virtual:droplets-manifest` to `<outDir>/client/droplets.json`. `virtual.ts:829`, `virtual.ts:830`
-- `/index.js` under `vite dev` is a virtual module: the location record, the public runtime variables, then a dynamic import of the entry client. `virtual.ts:831`, `virtual.ts:942`
+- `virtual:droplets-ssr` resolves to `dist/runtime/entry-server.js`, and `virtual:droplets-manifest` to `<outDir>/client/droplets.json`. `virtual.ts:830`, `virtual.ts:831`
+- `/index.js` under `vite dev` is a virtual module: the location record, the public runtime variables, then a dynamic import of the entry client. `virtual.ts:832`, `virtual.ts:943`
 - The dev app's `/index.js` is the location record, the public runtime variables, then the transformed entry client. `dev.ts:377`, `dev.ts:382`
-- `virtual:droplets` is the client registry in client environments and the server registry in server environments. `virtual.ts:839`
+- `virtual:droplets` is the client registry in client environments and the server registry in server environments. `virtual.ts:840`
 - Client registry exports `buildHash`, `elementName`, `corsCredentials`, `dropletsById`, `dropletsHydrateById`, `dropletsServerLoadById`, `dropletsScriptById`, `transport` and `dropletsStylesById`. `virtual.ts:532`
 - `corsCredentials` is true for `cors.credentials` with an `origin` other than `"*"` (Hono's default included), and reaches the client build as that boolean alone. `virtual.ts:482`, `virtual.ts:534`
 - Client registry under `vite dev` imports the shared CSS; a build fills `dropletsStylesById` from the placeholder instead. `virtual.ts:529`, `virtual.ts:556`
 - Client registry with `src/hooks.client.*` imports it and calls `runClientInit`, never awaited. `virtual.ts:558`, `virtual.ts:470`
-- Both registries import `src/hooks.ts` (or `.js`) only when it exists and export its `transport` through `Reflect.get` (a file without the export builds without a warning), else `export const transport = undefined`. `virtual.ts:187`, `virtual.ts:236`, `virtual.ts:551`, `virtual.ts:846`, `virtual.ts:858`
+- Both registries import `src/hooks.ts` (or `.js`) only when it exists and export its `transport` through `Reflect.get` (a file without the export builds without a warning), else `export const transport = undefined`. `virtual.ts:187`, `virtual.ts:236`, `virtual.ts:551`, `virtual.ts:847`, `virtual.ts:859`
 - Server registry wraps every component, error page, `+droplet.ts` and `+droplet.server.ts` in a thunk: in a build a static import, so the bundler sees the whole graph; under `vite dev` an `import()`, so a droplet whose file throws as it is imported fails its own requests alone. `virtual.ts:245`, `virtual.ts:246`
 - Server registry under `vite dev` evaluates each on-demand import through `withoutRequestInfo`, as the SSR module is evaluated: a module's top level never keeps the first request's location. `virtual.ts:242`
 - Server registry: a script droplet's component is `Object.freeze({})`; the file is never imported on the server. `virtual.ts:260`
 - Server registry takes `ssr`, `hydrate` and `prerender` from the discovered entry. `virtual.ts:273`
 - Load files: the registry and the client module import `loadFile` and `serverLoadFile` of the entry (`+droplet.ts` or `.js`, `+droplet.server.ts` or `.js`), as discovery named them. `virtual.ts:265`, `virtual.ts:266`, `virtual.ts:634`
-- `$droplets/env` exports `browser`, `dev` and `building` (SSR and `Symbol.for("droplets.building")` set). `virtual.ts:876`, `virtual.ts:879`
+- `$droplets/env` exports `browser`, `dev` and `building` (SSR and `Symbol.for("droplets.building")` set). `virtual.ts:877`, `virtual.ts:880`
 - `$droplets/drop` in the browser: `origin` is `serverLocation()` for this element and build, read on every call. `virtual.ts:324`
 - `serverLocation()` falls back to the root of the build the bundle belongs to when `/index.js` recorded nothing. `../runtime/server-records.ts:69`
 - `$droplets/drop` on the server: `origin` is the request's public location, else the bundle's location token. `virtual.ts:361`
-- `$droplets/drop` on the server of a build with `location`: `origin` is `location`, with no token and no request store. `virtual.ts:346`, `virtual.ts:899`
+- `$droplets/drop` on the server of a build with `location`: `origin` is `location`, with no token and no request store. `virtual.ts:346`, `virtual.ts:900`
 - `$droplets/drop` `url(path)`: an absolute URL stays as it is, a path starting with the token gets the request's location, anything else is joined to `origin` with one slash. `virtual.ts:310`, `virtual.ts:367`
 - `$droplets/form` exports `actionUrl` (default too) and `enhanceDropletForm`. `virtual.ts:385`, `virtual.ts:393`
 - `$droplets/form` `actionUrl()` outside a render without `{ droplet }` throws. `virtual.ts:389`
-- Client module dev parts (`update`, the HMR fallback) are emitted when the command is `serve` or the build is not production (`import.meta.env.DEV`). `virtual.ts:807`, `virtual.ts:954`
-- Client module `update` export exists only with dev parts on and a renderer that has `clientDev`. `virtual.ts:628`, `virtual.ts:716`
-- Client module HMR fallback accepts the component and error page and dispatches `droplets:hot-fallback`. `virtual.ts:729`, `virtual.ts:730`
+- Client module dev parts (`update`, the HMR fallback) are emitted when the command is `serve` or the build is not production (`import.meta.env.DEV`). `virtual.ts:808`, `virtual.ts:955`
+- Client module `update` export exists only with dev parts on and a renderer that has `clientDev`. `virtual.ts:628`, `virtual.ts:717`
+- Client module HMR fallback accepts the component and error page and dispatches `droplets:hot-fallback`. `virtual.ts:730`, `virtual.ts:731`
 - Client module imports the renderer's `clientSetup` first, for its side effects. `virtual.ts:630`
-- Client module hydrates when the target has child nodes, mounts otherwise. `virtual.ts:679`, `virtual.ts:697`
+- Client module hydrates when the target has child nodes, mounts otherwise. `virtual.ts:679`, `virtual.ts:698`
 - `virtual:droplets-dev` exports `strategy`, `injectTool` and `toolUrl`. `virtual.ts:449`
-- `virtual:droplets-config` is the default export of `droplets.config.ts`, or `{}`; a function is called in the bundle with the `{ command, mode, … }` the plugin's `config` hook received, as a literal, so the adapter awaits what it returns. `virtual.ts:761`, `virtual.ts:760`, `virtual.ts:798`
-- `virtual:droplets-config` exports `tokens`: the replacers of `dist/runtime/host-tokens.js`, or `undefined` when `vite build` has both `location` and `host`. `virtual.ts:755`, `virtual.ts:929`, `state.ts:224`
-- Shared CSS module imports `css.path`; without one, Tailwind's full import when scoped with preflight, theme and utilities otherwise, nothing without Tailwind. `virtual.ts:914`, `virtual.ts:921`, `virtual.ts:922`
-- Droplet discovery in virtual modules: cached once under `vite build`, rescanned on each load under `vite dev`. `virtual.ts:784`
+- `virtual:droplets-config` is the default export of `droplets.config.ts`, or `{}`; a function is called in the bundle with the `{ command, mode, … }` the plugin's `config` hook received, as a literal, so the adapter awaits what it returns. `virtual.ts:762`, `virtual.ts:761`, `virtual.ts:799`
+- `virtual:droplets-config` exports `tokens`: the replacers of `dist/runtime/host-tokens.js`, or `undefined` when `vite build` has both `location` and `host`. `virtual.ts:756`, `virtual.ts:930`, `state.ts:224`
+- Shared CSS module imports `css.path`; without one, Tailwind's full import when scoped with preflight, theme and utilities otherwise, nothing without Tailwind. `virtual.ts:915`, `virtual.ts:922`, `virtual.ts:923`
+- Droplet discovery in virtual modules: cached once under `vite build`, rescanned on each load under `vite dev`. `virtual.ts:785`
 - Server file: a project file named `*.server.*`, a `+server.*` route, or one with a folder named `server` on its path. `server-only.ts:27`, `server-only.ts:46`
 - Server file names and folders match in any case: `Server/`, `SERVER/`, `db.SERVER.ts` and `+Server.ts` are server files. `server-only.ts:27`, `server-only.ts:46`
 - Server file check skips virtual ids, files outside the root, `node_modules` and the framework's own `dist/` and `src/`. `server-only.ts:57`, `server-only.ts:60`, `server-only.ts:61`, `server-only.ts:62`
@@ -276,24 +276,24 @@ restarts the server.
 - `css.postcss` config file that fails to load throws `postcss-config-failed` (`the PostCSS config failed to load: <reason>`). `css.ts:170`
 - `css.tailwind` adds `@tailwindcss/vite` unless a plugin named `@tailwindcss/vite*` is already there; without Tailwind installed it throws. `css.ts:264`, `css.ts:265`, `css.ts:267`
 - `css.twPreflight: false` rewrites `@import "tailwindcss"` to theme and utilities and drops the preflight import; a preflight that still shows up warns. `css.ts:92`, `css.ts:192`
-- Prerender requests go to `http://droplets.build/droplets/<id>` as a POST of `{ props, host? }`, through `handle`, with `building` set. `prerender.ts:41`, `prerender.ts:204`, `prerender.ts:206`
-- Prerender evaluates the SSR bundle in a worker thread (`prerender-worker.ts`, `dist/vite/prerender-worker.js` by path), started with `connect` of `core/app-thread.ts` and stopped when the pass ends; `entries`, `request` and `file` are the calls. `prerender.ts:188`, `prerender.ts:195`, `prerender.ts:299`
+- Prerender requests go to `http://droplets.build/droplets/<id>` as a POST of `{ props, host? }`, through `handle`, with `building` set. `prerender.ts:43`, `prerender.ts:206`, `prerender.ts:208`
+- Prerender evaluates the SSR bundle in a worker thread (`prerender-worker.ts`, `dist/vite/prerender-worker.js` by path), started with `connect` of `core/app-thread.ts` and stopped when the pass ends; `entries`, `request` and `file` are the calls. `prerender.ts:190`, `prerender.ts:197`, `prerender.ts:304`
 - Prerender worker sets `building` and the runtime env store from the mode's `.env` values before the bundle loads. `prerender-worker.ts:44`, `prerender-worker.ts:45`, `prerender-worker.ts:46`
-- Prerender root: `dist/server/_prerendered` when the adapter ships `dist/server`, else `dist/client/_prerendered/<32 hex>` with that name written into `droplets.json` as `__prerendered`. `prerender.ts:61`, `prerender.ts:62`, `prerender.ts:172`
-- Prerender removes the previous build's renders first. `prerender.ts:161`, `prerender.ts:162`
-- Prerender file: `<id>/<16 hex of sha256(key)>.json`, listed in `<id>/index.json`. `prerender.ts:50`, `prerender.ts:244`
-- Prerender: a render that read `host` without one stops the build. `prerender.ts:208`
-- Prerender: an entry's `host` outside the bound a request's host passes at runtime (the origin of `host` of the config when set, else `trustedOrigins` with `DROPLETS_TRUSTED_ORIGINS` from `process.env`, the origin of `location` counting as the server's own) fails the build before any render, naming the entry and the bound. `prerender.ts:90`, `prerender.ts:196`
-- Prerender: a non-2xx answer warns `prerender-render-not-stored` (`prerendering with <props> answered <status>; not stored, it renders live`), and with `location` and `host` both set adds `, and assets/prerendered/<id>/<file>.html is not written` for an entry with a `file`. `prerender.ts:219`
-- Prerender removes `dist/client/assets/prerendered/` with the renders, before the early return without prerendered droplets. `prerender.ts:163`
-- Prerender files are written only with `location` and `host` both set in the config: `dist/client/assets/prerendered/<id>/<file>.html`, one per entry with a `file`, in both adapter families. `prerender.ts:174`, `prerender.ts:257`, `prerender.ts:285`, `../server/prerendered.ts:25`, `../../test/integration/prerender-files.test.ts:127`
-- Prerender file body is what a non-building app over the stored renders answers to a POST of `{ props, host? }` (the worker's `file` call), a `200` only, read after the droplet's `index.json` is written; that app never renders live and has `render.timeout` `Infinity`. `prerender.ts:265`, `prerender.ts:276`, `prerender-worker.ts:81`, `prerender-worker.ts:86`, `prerender-worker.ts:102`
-- Prerender: two entries the schema makes the same props share one stored render, and each entry's `file` is written from it. `prerender.ts:227`, `prerender.ts:231`
-- Prerender: an entry with a `file` whose render failed (stored `+error`) writes no file and warns `prerender-file-error-page` (`prerendering with <props> failed and stored its +error page; assets/prerendered/<id>/<file>.html is not written`); a file answer other than `200` warns `prerender-file-not-written` (`prerendering with <props>: the fragment answered <status>; … is not written`). `prerender.ts:242`, `prerender.ts:259`
-- Prerender: a file whose load set headers with `setHeaders` warns `prerender-file-headers-dropped` (`the load set <names> with setHeaders; assets/prerendered/<id>/<file>.html is served with fragmentCacheControl and _headers only, without them`). `prerender.ts:289`
-- Prerender without both `location` and `host`: entries' files are checked, none is written, and one warning after the pass lists up to five `<id>/<file>` and what is not set. `prerender.ts:119`, `prerender.ts:253`, `prerender.ts:296`
+- Prerender root: `dist/server/_prerendered` when the adapter ships `dist/server`, else `dist/client/_prerendered/<32 hex>` with that name written into `droplets.json` as `__prerendered`. `prerender.ts:63`, `prerender.ts:64`, `prerender.ts:174`
+- Prerender removes the previous build's renders first. `prerender.ts:163`, `prerender.ts:164`
+- Prerender file: `<id>/<16 hex of sha256(key)>.json`, listed in `<id>/index.json`. `prerender.ts:52`, `prerender.ts:246`
+- Prerender: a render that read `host` without one stops the build. `prerender.ts:210`
+- Prerender: an entry's `host` outside the bound a request's host passes at runtime (the origin of `host` of the config when set, else `trustedOrigins` with `DROPLETS_TRUSTED_ORIGINS` from `process.env`, the origin of `location` counting as the server's own) fails the build before any render, naming the entry and the bound. `prerender.ts:92`, `prerender.ts:198`
+- Prerender: a non-2xx answer warns `prerender-render-not-stored` (`prerendering with <props> answered <status>; not stored, it renders live`), and with `location` and `host` both set adds `, and assets/prerendered/<id>/<file>.html is not written` for an entry with a `file`. `prerender.ts:221`
+- Prerender removes `dist/client/assets/prerendered/` with the renders, before the early return without prerendered droplets. `prerender.ts:165`
+- Prerender files are written only with `location` and `host` both set in the config: `dist/client/assets/prerendered/<id>/<file>.html`, one per entry with a `file`, in both adapter families. `prerender.ts:176`, `prerender.ts:262`, `prerender.ts:290`, `../server/prerendered.ts:25`, `../../test/integration/prerender-files.test.ts:127`
+- Prerender file body is what a non-building app over the stored renders answers to a POST of `{ props, host? }` (the worker's `file` call), a `200` only, read after the droplet's `index.json` is written; that app never renders live and has `render.timeout` `Infinity`. `prerender.ts:270`, `prerender.ts:281`, `prerender-worker.ts:81`, `prerender-worker.ts:86`, `prerender-worker.ts:102`
+- Prerender: two entries the schema makes the same props share one stored render, and each entry's `file` is written from it. `prerender.ts:229`, `prerender.ts:233`
+- Prerender: an entry with a `file` whose render failed (stored `+error`) writes no file and warns `prerender-file-error-page` (`prerendering with <props> failed and stored its +error page; assets/prerendered/<id>/<file>.html is not written`); a file answer other than `200` warns `prerender-file-not-written` (`prerendering with <props>: the fragment answered <status>; … is not written`). `prerender.ts:244`, `prerender.ts:264`
+- Prerender: a file whose load set headers with `setHeaders` warns `prerender-file-headers-dropped` (`the load set <names> with setHeaders; assets/prerendered/<id>/<file>.html is served with fragmentCacheControl and _headers only, without them`). `prerender.ts:294`
+- Prerender without both `location` and `host`: entries' files are checked, none is written, and one warning after the pass lists up to five `<id>/<file>` and what is not set. `prerender.ts:121`, `prerender.ts:258`, `prerender.ts:301`
 - `vite build` logs `prerendered { renders, files }`. `plugin.ts:599`
-- Prerender: a failed load is stored with `failed: true` and `error`, without headers. `prerender.ts:241`
+- Prerender: a failed load is stored with `failed: true` and `error`, without headers. `prerender.ts:243`
 - `.droplets/` holds one `$types.d.ts` per droplet at `.droplets/types/<droplet folder from the root>/`. `sync-types.ts:9`, `sync-types.ts:232`
 - `.droplets/tsconfig.json`: `module: "esnext"`, `moduleResolution: "bundler"`, `rootDirs` of the root and `.droplets/types`; `include` and `files` only for a `x.tsx` next to `x.ts`. `sync-types.ts:128`, `sync-types.ts:132`
 - `.droplets/` files are written only when their content changed; a stale `$types.d.ts` is removed with every folder it leaves empty, up to `.droplets/types`. `sync-types.ts:187`, `sync-types.ts:239`

@@ -142,7 +142,7 @@ by path.
 - `vite preview` calls `node().preview`, which serves `dist/client` and `dist/server/entry-server.js` through `createNodeServerApp`. `src/index.ts:30`, `../../droplets/src/vite/plugin.ts:628`
 - `dist/server.js` resolves `client/` and `server/entry-server.js` relative to its own file, not the working directory. `src/entry.ts:11`
 - `droplets.config.ts` is bundled into `dist/server.js` through `virtual:droplets-config`; it is not read at runtime. `src/entry.ts:4`, `test/index.test.ts:52`
-- `droplets.config.ts` that exports a function is called in `dist/server.js` with the build's `{ command, mode, isSsrBuild, isPreview }`, a literal in the bundle, and awaited before `resolveConfig`; functions inside the config it returns are kept. `src/entry.ts:19`, `../../droplets/src/vite/virtual.ts:761`, `test/index.test.ts:115`
+- `droplets.config.ts` that exports a function is called in `dist/server.js` with the build's `{ command, mode, isSsrBuild, isPreview }`, a literal in the bundle, and awaited before `resolveConfig`; functions inside the config it returns are kept. `src/entry.ts:19`, `../../droplets/src/vite/virtual.ts:762`, `test/index.test.ts:115`
 - `PORT` is read once at startup and overrides `server.port` from the config. `src/entry.ts:19`, `../../droplets/src/core/config.ts:436`
 - `PORT` is converted with `Number()`; empty, `0` or not a number falls back to `server.port`, then 8000. `../../droplets/src/core/config.ts:404`
 - `server.port` defaults to 8000. `../../droplets/src/core/config.ts:238`
@@ -169,7 +169,7 @@ by path.
 - File read errors other than ENOENT are thrown, not turned into null. `src/fs.ts:38`
 - `loadJsonFile` throws `MalformedJsonError` (`name`, `path`, `cause`: the `SyntaxError`) for a file that does not parse; a missing file is `null`. `src/fs.ts:13`, `src/fs.ts:50`
 - `/assets/*` is the only route that serves files from `dist/client`. `../../droplets/src/server/app.ts:136`
-- `/assets/*` and `/index.js` never pass through `handle`. `../../droplets/src/runtime/app.ts:355`, `../../droplets/src/runtime/app.ts:921`
+- `/assets/*` and `/index.js` never pass through `handle`. `../../droplets/src/runtime/app.ts:359`, `../../droplets/src/runtime/app.ts:925`
 - `/assets/*` serves from `dist/client/assets`. `src/static.ts:88`
 - `/assets/*` path resolving outside `dist/client/assets` answers the text `404 Not Found` with `cache-control: no-store` before any read. `src/static.ts:64`, `src/static.ts:99`
 - `/assets/*` missing file or directory answers the text `404 Not Found` with `cache-control: no-store`, the same answer as the Cloudflare adapter's, with no `access-control-allow-origin` even with `cors: true`. `src/static.ts:109`, `test/static.test.ts:116`, `test/app.test.ts:254`
@@ -177,7 +177,7 @@ by path.
 - `/assets/*` cache-control for hashed files is `public, max-age=2592000, immutable` (30 days). `../../droplets/src/runtime/file-headers.ts:35`
 - `/assets/*` content type comes from a fixed extension table, case-insensitive: scripts, styles, JSON, source maps, web manifests, HTML, XML, text, Markdown, CSV, WebVTT, iCalendar and YAML with `; charset=utf-8`; the image, font, WebAssembly, PDF, ZIP, gzip, video and audio types without; any other extension is `application/octet-stream`. `src/static.ts:7`, `src/static.ts:72`, `test/static.test.ts:51`
 - `/assets/*` sends `x-content-type-options: nosniff` on every file answered, hashed and `public/` alike, as every build file does. `../../droplets/src/runtime/file-headers.ts:23`, `test/app.test.ts:184`
-- Every build file answers `access-control-allow-origin: *` with or without `cors`; with a restricted `cors` (an origin list, `credentials`) it is still exactly `*`, with no `access-control-allow-credentials`, `access-control-expose-headers` or `vary: origin`, while fragments, `_data` and `/env.js` keep the restricted answer. `../../droplets/src/runtime/file-headers.ts:23`, `../../droplets/src/runtime/app.ts:1108`, `test/app.test.ts:267`, `test/app.test.ts:285`
+- Every build file answers `access-control-allow-origin: *` with or without `cors`; with a restricted `cors` (an origin list, `credentials`) it is still exactly `*`, with no `access-control-allow-credentials`, `access-control-expose-headers` or `vary: origin`, while fragments, `_data` and `/env.js` keep the restricted answer. `../../droplets/src/runtime/file-headers.ts:23`, `../../droplets/src/runtime/app.ts:1112`, `test/app.test.ts:267`, `test/app.test.ts:285`
 - `/assets/*` reads the whole file into memory per request: no streaming, no range requests. `src/static.ts:106`
 - `public/` is copied into `dist/client/assets/public/` only; Vite's own `copyPublicDir` is off. `../../droplets/src/vite/build.ts:162`, `../../droplets/src/vite/assets.ts:98`
 - `/assets/public/*` cache-control is `publicCacheControl` from the config (`no-cache` by default, none for `false`), with an `ETag` of the file's SHA-1 in base64url; a 304 keeps it. `../../droplets/src/runtime/file-headers.ts:38`, `src/static.ts:113`, `src/static.ts:114`, `test/app.test.ts:169`
@@ -185,10 +185,10 @@ by path.
 - `/assets/public/*` and `/assets/prerendered/*` are the only paths with an `ETag`; hashed files never revalidate. `src/static.ts:112`, `test/static.test.ts:90`
 - `/assets/prerendered/<id>/<file>` whose last segment has no `.` is read from `<file>.html`; `<file>.html` is served too, as `text/html; charset=utf-8`, with the SHA-1 `ETag` and its `304`. `src/static.ts:102`, `src/static.ts:102`, `test/static.test.ts:94`
 - `/assets/prerendered/*` cache-control is `fragmentCacheControl` with `no-transform`, the live fragment's (`private, no-store, no-transform` by default, `no-transform` for `false`), set by `createServerApp` on the 200 and the 304. `../../droplets/src/runtime/file-headers.ts:43`, `test/app.test.ts:211`
-- `/index.js`, `/index.css`, `/droplets/<id>/client.js` and `style.css` get the same table's headers from `createServerApp`, on a 2xx answer. `../../droplets/src/server/app.ts:125`, `../../droplets/src/runtime/app.ts:1258`, `test/app.test.ts:184`
+- `/index.js`, `/index.css`, `/droplets/<id>/client.js` and `style.css` get the same table's headers from `createServerApp`, on a 2xx answer. `../../droplets/src/server/app.ts:125`, `../../droplets/src/runtime/app.ts:1262`, `test/app.test.ts:184`
 - `public/robots.txt` is not served at `/robots.txt`: it answers 404. `test/app.test.ts:133`
 - Runtime env comes from `process.env`: `DROPLETS_SECRET`, `DROPLETS_TRUSTED_ORIGINS`, `DROPLETS_ENV_MAX_AGE` and private variables, per read. `../../droplets/src/runtime/env-store.ts:26`
 - Node engine is `>=24`. `package.json:35`
 - Build script runs the tests before tsdown. `package.json:38`
 - Tests build the framework's fixture app with `buildFixtureApp()` from `@dropletsjs/shared/vitest`, which fails when `@dropletsjs/droplets` is not built. `test/build-fixture.ts:15`, `../../shared/vitest.ts:34`
-- A droplet without stylesheets has no `style.css` (404), and `/index.css` answers 404 without a shared stylesheet: its stub is not written then. `../../droplets/src/runtime/app.ts:1189`, `test/app.test.ts:342`
+- A droplet without stylesheets has no `style.css` (404), and `/index.css` answers 404 without a shared stylesheet: its stub is not written then. `../../droplets/src/runtime/app.ts:1193`, `test/app.test.ts:342`

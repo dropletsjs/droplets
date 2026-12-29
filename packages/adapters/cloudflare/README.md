@@ -216,10 +216,10 @@ tsdown entry: `cloudflare()` finds `dist/worker.js` by path.
 - Assets binding missing from `env`: the request throws `cloudflare-assets-binding-missing` (`the Worker has no "<name>" binding`). `src/worker.ts:126`, `test/worker.test.ts:358`
 - App is created once per assets binding object and kept in a `WeakMap`, as the promise of its creation. `src/worker.ts:33`, `src/worker.ts:131`
 - Bindings are the runtime env: every request calls `setRuntimeEnv(env)` before it is answered. `src/worker.ts:140`
-- `platform.env` is the Worker's `env`, every binding included. `../../droplets/src/runtime/app.ts:631`, `test/worker.test.ts:100`
-- `platform.context` is the Worker's execution context when the runtime has one. `../../droplets/src/runtime/app.ts:580`
+- `platform.env` is the Worker's `env`, every binding included. `../../droplets/src/runtime/app.ts:635`, `test/worker.test.ts:100`
+- `platform.context` is the Worker's execution context when the runtime has one. `../../droplets/src/runtime/app.ts:584`
 - `.env` values are not in `dist/worker.js`; runtime secrets come from the bindings. `test/worker.test.ts:116`
-- `DROPLETS_TRUSTED_ORIGINS` binding is read per request, for form posts and for the location headers it trusts. `../../droplets/src/runtime/app.ts:695`, `test/worker.test.ts:226`, `test/worker.test.ts:316`
+- `DROPLETS_TRUSTED_ORIGINS` binding is read per request, for form posts and for the location headers it trusts. `../../droplets/src/runtime/app.ts:699`, `test/worker.test.ts:226`, `test/worker.test.ts:316`
 - Droplet lookup in the inlined manifest uses `Object.hasOwn`: `__proto__` and other prototype names find nothing. `src/worker.ts:49`, `test/worker.test.ts:309`
 - Files are read through the binding by pathname; the origin `https://assets.invalid` is a placeholder. `src/worker.ts:56`
 - File the binding answers with a non-2xx status reads as missing (`null`). `src/worker.ts:57`
@@ -227,19 +227,19 @@ tsdown entry: `cloudflare()` finds `dist/worker.js` by path.
 - `/index.js` and `/index.css` answer `cache-control: no-store`. `test/worker.test.ts:170`, `test/worker.test.ts:178`
 - Droplet styles and the entry module name come from the inlined manifest, not the binding. `src/worker.ts:67`, `src/worker.ts:77`
 - Prerendered renders are read through the binding from `_prerendered/<random>`; they are never in the bundle. `src/worker.ts:73`, `test/worker.test.ts:129`
-- Prerendered folder name is `_prerendered/` plus 32 hex characters, new every build, and only `droplets.json` holds it. `../../droplets/src/vite/prerender.ts:62`, `test/worker.test.ts:130`
+- Prerendered folder name is `_prerendered/` plus 32 hex characters, new every build, and only `droplets.json` holds it. `../../droplets/src/vite/prerender.ts:64`, `test/worker.test.ts:130`
 - Prerendered renders, `droplets.json` and `/.vite/manifest.json` answer 404 from the Worker. `test/worker.test.ts:140`
 - `/assets/*` forwards the original request to the binding. `src/worker.ts:83`
 - `/assets/*` binding 404 answers the text `Not Found`, `404`, `cache-control: no-store`, the same answer as the Node adapter's, never the binding's own page. `src/worker.ts:85`, `test/worker.test.ts:193`
 - `/assets/*` binding answer with any other status of 400 or more passes through with `cache-control: no-store`, so a file missing now is not cached past the deploy that adds it. `src/worker.ts:86`, `src/worker.ts:95`, `test/worker.test.ts:193`
-- `/assets/*` answered 2xx or 304 gets the headers of the last rule of the file-header table that matches it from `createServerApp`, as every other build file the Worker answers does; a status from 300 to 399 other than 304 passes through untouched. `src/worker.ts:88`, `../../droplets/src/server/app.ts:125`, `../../droplets/src/runtime/app.ts:1258`, `test/worker.test.ts:277`
+- `/assets/*` answered 2xx or 304 gets the headers of the last rule of the file-header table that matches it from `createServerApp`, as every other build file the Worker answers does; a status from 300 to 399 other than 304 passes through untouched. `src/worker.ts:88`, `../../droplets/src/server/app.ts:125`, `../../droplets/src/runtime/app.ts:1262`, `test/worker.test.ts:277`
 - `/assets/*` hashed file gets `cache-control: public, max-age=2592000, immutable` and `x-content-type-options: nosniff`. `../../droplets/src/runtime/file-headers.ts:23`, `../../droplets/src/runtime/file-headers.ts:35`
 - `/assets/public/*` answered by the Worker gets `publicCacheControl` from the config (`no-cache` by default; `false` removes the binding's); a 304 or a binding `ETag` is passed on. `../../droplets/src/runtime/file-headers.ts:38`, `../../droplets/src/runtime/file-headers.ts:83`, `src/worker.ts:104`
 - `/assets/public/*` without a binding `ETag` gets one from the SHA-1 of the body in base64url, and `304` with no body when `If-None-Match` lists it. `src/worker.ts:106`, `src/worker.ts:112`
 - `/assets/public/*` and `/assets/prerendered/*` status from 300 to 399 other than 304 passes through untouched. `src/worker.ts:88`
 - `/assets/prerendered/*` answered by the Worker is revalidated as `/assets/public/*` is (the binding's `ETag` or one from the SHA-1, `304`), with the live fragment's `cache-control` from the table, never `immutable`. `src/worker.ts:87`, `../../droplets/src/runtime/file-headers.ts:43`, `test/worker.test.ts:240`
 - `/robots.txt` answers 404: `public/` is served only under `/assets/public/`. `test/worker.test.ts:210`
-- `/assets/*`, `/index.js` and `/index.css` never pass through `handle`. `../../droplets/src/runtime/app.ts:1159`, `test/worker.test.ts:303`
+- `/assets/*`, `/index.js` and `/index.css` never pass through `handle`. `../../droplets/src/runtime/app.ts:1163`, `test/worker.test.ts:303`
 - `nodejs_compat` gives `AsyncLocalStorage`, found through `process.getBuiltinModule`; without it overlapping requests share one request store. `../../droplets/src/runtime/request-store.ts:46`, `../../droplets/src/runtime/request-store.ts:60`
 - Node engine for the build is `>=24`. `package.json:36`
 - `vite` is a peer dependency (`^8.0.0`): the adapter reads `defaultServerConditions` from it. `package.json:49`, `src/index.ts:7`

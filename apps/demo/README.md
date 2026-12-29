@@ -228,7 +228,7 @@ right after `deploy-demo`.
 - `/assets/prerendered/*` gets `Access-Control-Allow-Origin: *` from the adapter's `/assets/*` rule in `_headers`, `Cache-Control: private, no-store, no-transform` (`fragmentCacheControl` plus `no-transform`) from its own. `../../packages/droplets/src/runtime/file-headers.ts:23`, `../../packages/droplets/src/runtime/file-headers.ts:42`
 - `handle` (`src/hooks.server.ts`) sets `x-robots-tag: noindex` on every answer it resolves: renders, `_data`, actions, `/api/*`, errors. `src/hooks.server.ts:11`, `test/server.test.ts:429`
 - Root `_headers` gives every static asset `X-Robots-Tag: noindex` (`/*`), appended after the adapter's rules in `dist/client/_headers`. `_headers:3`, `../../packages/adapters/cloudflare/src/index.ts:320`, `test/worker.test.ts:148`
-- `/health` and the Worker's 404 for a missing build file are answered before `handle`, without `x-robots-tag`. `../../packages/droplets/src/runtime/app.ts:1112`, `../../packages/droplets/src/runtime/app.ts:1136`
+- `/health` and the Worker's 404 for a missing build file are answered before `handle`, without `x-robots-tag`. `../../packages/droplets/src/runtime/app.ts:1116`, `../../packages/droplets/src/runtime/app.ts:1140`
 - No `robots.txt`: crawlers may fetch the demo's files to render the docs' live droplets. `test/worker.test.ts:161`
 - Worker runs only on the custom domain `demo.dropletsjs.dev`; no `*.workers.dev` or preview URLs. `wrangler.jsonc:17`, `wrangler.jsonc:18`, `wrangler.jsonc:19`
 - Cloudflare adapter warns, never fails, when `run_worker_first` sends the build's files through the Worker. `../../packages/adapters/cloudflare/src/index.ts:359`

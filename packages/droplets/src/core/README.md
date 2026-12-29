@@ -154,8 +154,8 @@ builds and runs them.
 - Droplet folder whose name is not lowercase kebab-case is ignored (`ProductCard/` never becomes `product-card`). `discover.ts:241`
 - Ignored droplet folders (those holding a `+droplet.*` component) are listed in one warning, `These droplet folders do not match the naming convention (lowercase kebab-case) and are ignored: …`, once per folder for the process, in `vite build` and `vite dev`. `discover.ts:243`, `discover.ts:278`
 - Droplet component file matches `^\+[Dd]roplet(\..+)$`; the error page `^\+[Ee]rror(\..+)$`. `discover.ts:96`
-- Droplet component suffixes never taken as a component (`CORE_SUFFIXES`): `.ts`, `.js`, `.server.ts`, `.server.js`, `.d.ts`, `.server.d.ts`; the first four derive from `MODULE_EXTENSIONS` (`.ts`, `.js`), the one list of what core loads by name. `../renderer.ts:619`, `discover.ts:99`
-- Droplet component suffix no renderer claims, where a first-party renderer handles another spelling (`+droplet.handlebars`): the error says the renderer handles `+droplet.hbs` and to rename the file. `../renderer.ts:788`
+- Droplet component suffixes never taken as a component (`CORE_SUFFIXES`): `.ts`, `.js`, `.server.ts`, `.server.js`, `.d.ts`, `.server.d.ts`; the first four derive from `MODULE_EXTENSIONS` (`.ts`, `.js`), the one list of what core loads by name. `../renderer.ts:634`, `discover.ts:99`
+- Droplet component suffix no renderer claims, where a first-party renderer handles another spelling (`+droplet.handlebars`): the error says the renderer handles `+droplet.hbs` and to rename the file. `../renderer.ts:803`
 - Droplet folder with no component is skipped without a word. `discover.ts:250`
 - Droplet folder with two components throws `component-files-duplicate` (`<folder>/ has 2 droplet components (…)`, fix `keep one`). `discover.ts:183`
 - Droplet component suffix no renderer claims throws, naming the renderer to install when the suffix is a known one. `discover.ts:193`
@@ -167,7 +167,7 @@ builds and runs them.
 - `reportOnce` warns once per key for the process: discovery, the API routes and the hooks lookup share it. `discover.ts:131`
 - Flags are read from the component file only: the renderer's `readFlags`, else `readExportedFlags` on the component's source. `discover.ts:202`, `discover.ts:199`
 - Flags in `+droplet.ts` or `+droplet.server.ts` are never read: discovery opens no other file for flags. `discover.ts:199`
-- Flag defaults: `ssr` true, `hydrate` true, `prerender` false. `../renderer.ts:612`
+- Flag defaults: `ssr` true, `hydrate` true, `prerender` false. `../renderer.ts:627`
 - Flags an `+error.*` declares are ignored: the error page follows the droplet's flags. `discover.ts:221`
 - An error page in another framework, and the flags an error page declares, warn once per file in build and dev. `discover.ts:131`, `discover.ts:161`, `discover.ts:214`
 - Error page is looked for only among files the droplet's renderer handles; another framework's is ignored. `discover.ts:168`
