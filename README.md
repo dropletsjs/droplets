@@ -185,7 +185,7 @@ They all share one version.
 | [`@dropletsjs/renderer-vue`](./packages/renderers/vue) | `packages/renderers/vue` | Vue 3: `+droplet.vue` |
 | [`@dropletsjs/renderer-react`](./packages/renderers/react) | `packages/renderers/react` | React 19: `+droplet.tsx` |
 | [`@dropletsjs/renderer-preact`](./packages/renderers/preact) | `packages/renderers/preact` | Preact 11: `+droplet.tsx` |
-| [`@dropletsjs/renderer-solid`](./packages/renderers/solid) | `packages/renderers/solid` | Solid 1.9: `+droplet.tsx` |
+| [`@dropletsjs/renderer-solid`](./packages/renderers/solid) | `packages/renderers/solid` | Solid 2, and Solid 1.9: `+droplet.tsx` |
 | [`@dropletsjs/renderer-hono-jsx`](./packages/renderers/hono-jsx) | `packages/renderers/hono-jsx` | Hono JSX: `+droplet.tsx` |
 | [`@dropletsjs/renderer-handlebars`](./packages/renderers/handlebars) | `packages/renderers/handlebars` | Handlebars 4: `+droplet.hbs`, server-rendered templates |
 | [`@dropletsjs/renderer-lit`](./packages/renderers/lit) | `packages/renderers/lit` | Lit 3: `+droplet.lit.ts`, declarative shadow DOM (Lit SSR is labs upstream) |

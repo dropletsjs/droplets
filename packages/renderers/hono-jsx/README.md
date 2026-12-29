@@ -90,7 +90,7 @@ export default function HelloError({ error, children }: DropletErrorProps<{ mess
   remounts the droplet in place, without a page reload.
 - React, Preact and Solid claim `.tsx` and `.jsx` too, and all four can share
   a project: a droplet's framework is the one its file imports (`hono/jsx`,
-  `react`, `preact`, `solid-js`), or a `/** @jsxImportSource hono/jsx */` comment.
+  `react`, `preact`, `solid-js`, `@solidjs/web`), or a `/** @jsxImportSource hono/jsx */` comment.
   Importing `hono` itself (a client, `hono/cookie`) says nothing. See
   [Several frameworks in one project](https://dropletsjs.dev/renderers/#several-frameworks-in-one-project).
 

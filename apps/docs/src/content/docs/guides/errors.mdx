@@ -190,7 +190,7 @@ when a droplet mounts from scratch. A rejected `data`, or anything else the
 component throws while rendering, is caught by the renderer's own error
 boundary, which renders `+error.*` in the droplet's place with `handleError`'s
 answer. Each framework reports it its own way: `await` in Svelte's async mode,
-`use()` in React, `await` in Vue's `<script setup>`, a resource in Solid. See
+`use()` in React, `await` in Vue's `<script setup>`, a memo in Solid. See
 [Renderers](/renderers/).
 
 An error the component never reaches while rendering is the component's own:

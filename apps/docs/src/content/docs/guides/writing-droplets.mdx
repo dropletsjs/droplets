@@ -582,8 +582,8 @@ way, so `await data.user` works there too.
   whose data holds a promise (`droplets warning handlebars-data-promise`); production says
   nothing.
 - Engines that render a pending branch for any promise on the server
-  (Svelte's `{#await}`, Solid's `Suspense`, Lit's `until`) do so for these
-  too, and show the value once hydrated.
+  (Svelte's `{#await}`, Lit's `until`, `Suspense` in Solid 1.9) do so for these
+  too, and show the value once hydrated. Solid 2 waits, and renders the value.
 
 A droplet mounted in the browser **from scratch** (client-only, no server
 markup, a dev remount) mounts at once with `data` itself as a promise of what

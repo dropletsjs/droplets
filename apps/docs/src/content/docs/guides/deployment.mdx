@@ -472,6 +472,9 @@ error itself, nothing else. Those are:
 - a form action failed ([`action-failed`](/errors/action-failed/));
 - an action's `redirect()` points off this server and its trusted origins,
   answered `400`;
+- on Solid 2, a component threw while the server rendered it and its own
+  `<Errored>` or `<Loading>` took the error
+  ([`solid-error-contained`](/errors/solid-error-contained/));
 - a request failed ([`request-failed`](/errors/request-failed/),
   `<where> failed: <path>; the error follows`, such as `droplet failed:
   /droplets/cart; the error follows`);

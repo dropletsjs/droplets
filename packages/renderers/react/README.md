@@ -103,7 +103,7 @@ alone, never into another framework's (a Vue `<script lang="ts">`).
 
 Solid, React, Preact and Hono JSX all claim `.tsx` and `.jsx` and can share
 a project: a droplet's framework is the one its file imports (`react`,
-`preact`, `solid-js` or `hono/jsx`), or a `/** @jsxImportSource … */`
+`preact`, `solid-js`, `@solidjs/web` or `hono/jsx`), or a `/** @jsxImportSource … */`
 comment. See
 [Several frameworks in one project](https://dropletsjs.dev/renderers/#several-frameworks-in-one-project).
 
