@@ -123,8 +123,8 @@ describe("the project files", () => {
     expect(preact.dependencies).toMatchObject({ preact: "^11.0.0", "preact-render-to-string": "^6.8.0" });
     expect(preact.devDependencies["@dropletsjs/renderer-preact"]).toMatch(/^\^\d/);
     const solid = JSON.parse(packageJson(choicesWith({ frameworks: ["solid"] }))) as typeof pkg;
-    expect(solid.dependencies["solid-js"]).toBe("^1.9.0");
-    expect(solid.devDependencies["vite-plugin-solid"]).toMatch(/^\^2\.\d/);
+    expect(solid.dependencies).toMatchObject({ "solid-js": "^2.0.0", "@solidjs/web": "^2.0.0" });
+    expect(solid.devDependencies["@solidjs/vite-plugin"]).toMatch(/^\^3\.\d/);
     const lean = JSON.parse(packageJson(choicesWith())) as { devDependencies: Record<string, string> };
     expect(lean.devDependencies).not.toHaveProperty("tailwindcss");
     expect(lean.devDependencies).not.toHaveProperty("wrangler");
@@ -183,6 +183,7 @@ describe("the project files", () => {
     expect(svelte.extends).toBe("./.droplets/tsconfig.json");
     expect(svelte.compilerOptions).not.toHaveProperty("jsx");
     expect(svelte.include).not.toContain("src/**/*.tsx");
+    expect(parse(tsconfig(choicesWith({ frameworks: ["solid"] }))).compilerOptions.jsxImportSource).toBe("@solidjs/web");
     const jsx = parse(tsconfig(choicesWith({ frameworks: ["svelte", "react", "solid"] })));
     expect(jsx.compilerOptions).toMatchObject({ jsx: "react-jsx", jsxImportSource: "react" });
     expect(jsx.include).toContain("src/**/*.tsx");

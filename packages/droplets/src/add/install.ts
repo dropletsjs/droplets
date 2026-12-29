@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ADD_INSTALL_FAILED } from "../errors/cli.ts";
 import { dropletsError } from "../errors/format.ts";
+import { SOLID_1, type Framework } from "./catalog.ts";
 
 export type PackageManager = "npm" | "pnpm" | "yarn" | "bun" | "deno";
 
@@ -72,12 +73,29 @@ export function installCommand({ pm, specs, isDev }: InstallCommandInput): [stri
   }
 }
 
+/** The `package.json` of `name` in the nearest `node_modules` the project resolves from. */
+function installedManifest({ root, name }: IsInstalledInput): string | undefined {
+  for (let dir = root; ; dir = dirname(dir)) {
+    const manifest = join(dir, "node_modules", name, "package.json");
+    if (existsSync(manifest)) return manifest;
+    if (dirname(dir) === dir) return undefined;
+  }
+}
+
 /** Whether `name` is in a `node_modules` the project resolves from. */
 export function isInstalled({ root, name }: IsInstalledInput): boolean {
-  for (let dir = root; ; dir = dirname(dir)) {
-    if (existsSync(join(dir, "node_modules", name, "package.json"))) return true;
-    if (dirname(dir) === dir) return false;
-  }
+  return installedManifest({ root, name }) !== undefined;
+}
+
+export type ForProjectInput = { root: string; framework: Framework };
+
+/** `framework` as the project has it: Solid 1.9 where that is installed, so the two majors never mix. */
+export function forProject({ root, framework }: ForProjectInput): Framework {
+  if (framework.name !== "solid") return framework;
+  const manifest = installedManifest({ root, name: "solid-js" });
+  if (manifest === undefined) return framework;
+  const { version } = JSON.parse(readFileSync(manifest, "utf8")) as { version: string };
+  return version.startsWith("1.") ? SOLID_1 : framework;
 }
 
 const CORE = "@dropletsjs/droplets";

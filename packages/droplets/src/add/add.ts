@@ -26,6 +26,7 @@ import { FULL_HYDRATE, HYDRATE_CHOICES, TARGETS, flagsFor, scriptFlags, type Fla
 import {
   coreVersion,
   detectPackageManager,
+  forProject,
   installCommand,
   isInstalled,
   PACKAGE_MANAGERS,
@@ -250,6 +251,7 @@ export async function runAdd({ name, flags }: RunAddInput): Promise<void> {
     framework = kindNamed({ name: picked });
   }
   if (!framework) throw dropletsError({ message: ADD_FRAMEWORK_MISSING, params: { frameworks: frameworkChoices } });
+  framework = forProject({ root: project.root, framework });
   if (framework.builtIn) {
     // A script droplet: no target, no renderer to install, client only.
     if (target !== undefined) {

@@ -5,7 +5,7 @@
  * build, and the built server answering for each droplet.
  */
 import { execFile, spawn, type ChildProcess } from "node:child_process";
-import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { fromBuild, onFreePort, stopServer, waitForServer } from "@dropletsjs/shared/vitest";
@@ -35,8 +35,8 @@ const CASES = {
   built: ["--target", "ssg", "--with", "server"],
 } as const;
 
-const djs = (args: string[]) =>
-  exec(bin("djs"), [...args, "--root", project], { cwd: project, env: { ...process.env, npm_config_user_agent: "pnpm/10" } });
+const djs = (args: string[], root = project) =>
+  exec(bin("djs"), [...args, "--root", root], { cwd: root, env: { ...process.env, npm_config_user_agent: "pnpm/10" } });
 
 let server: ChildProcess | undefined;
 let PORT = 0;
@@ -107,10 +107,7 @@ describe("djs add", () => {
   });
 
   it("writes droplets that type-check", async () => {
-    // The renderer's types are for the project's Solid; linked here, they would find the renderer's own.
-    const paths = { "solid-js": [here("../node_modules/solid-js/types/index.d.ts")] };
-    writeFileSync(`${project}/tsconfig.check.json`, JSON.stringify({ extends: "./tsconfig.json", compilerOptions: { paths } }));
-    await exec(bin("tsc"), ["-p", "tsconfig.check.json"], { cwd: project });
+    await exec(bin("tsc"), ["-p", "tsconfig.json"], { cwd: project });
   });
 
   it("writes droplets that build and serve", async () => {
@@ -165,5 +162,26 @@ describe("djs add", () => {
       expect((await get(`/droplets/${name}/client.js`)).status, name).toBe(200);
     }
     expect(await stylesheet("/droplets/script-loaded/style.css")).toContain("font-family");
+  });
+
+  it("writes Solid 1.9 in a project that has it registered", async () => {
+    const legacy = here("../.tmp/solid-1");
+    rmSync(legacy, { recursive: true, force: true });
+    cpSync(here("fixture"), legacy, { recursive: true });
+    // Stand-ins: `djs add` reads the version, and `solid()` loads the compile plugin.
+    for (const [name, version] of Object.entries({ "solid-js": "1.9.18", "vite-plugin-solid": "2.11.17" })) {
+      mkdirSync(`${legacy}/node_modules/${name}`, { recursive: true });
+      writeFileSync(`${legacy}/node_modules/${name}/package.json`, JSON.stringify({ name, version, type: "module" }));
+      writeFileSync(`${legacy}/node_modules/${name}/index.js`, `export default () => ({ name: "${name}" });\n`);
+    }
+    const config = readFileSync(`${legacy}/vite.config.ts`, "utf8")
+      .replace("svelte()]", "svelte(), solid()]")
+      .replace(/^import /m, 'import { solid } from "@dropletsjs/renderer-solid";\nimport ');
+    writeFileSync(`${legacy}/vite.config.ts`, config);
+    await djs(["add", "old-card", "--framework", "solid", "--with", "server,error", "--yes"], legacy);
+    const component = readFileSync(`${legacy}/src/droplets/old-card/+droplet.tsx`, "utf8");
+    expect(component).toContain("/** @jsxImportSource solid-js */");
+    expect(component).toContain("createResource(() => data)[0]");
+    expect(readFileSync(`${legacy}/src/droplets/old-card/+error.tsx`, "utf8")).toContain("/** @jsxImportSource solid-js */");
   });
 });

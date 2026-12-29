@@ -72,10 +72,10 @@ export const FRAMEWORKS: readonly Framework[] = [
     label: "Solid",
     package: "@dropletsjs/renderer-solid",
     factory: "solid",
-    dependencies: ["solid-js@^1.9.0"],
-    devDependencies: ["vite-plugin-solid@^2.11.0"],
+    dependencies: ["solid-js@^2.0.0", "@solidjs/web@^2.0.0"],
+    devDependencies: ["@solidjs/vite-plugin@^3.0.0"],
     extension: ".tsx",
-    jsxImportSource: "solid-js",
+    jsxImportSource: "@solidjs/web",
   },
   {
     name: "hono-jsx",
@@ -106,6 +106,18 @@ export const FRAMEWORKS: readonly Framework[] = [
     extension: ".lit.ts",
   },
 ];
+
+/** Solid for a project that has 1.9 installed: its own packages and JSX, never next to Solid 2's. */
+export const SOLID_1: Framework = {
+  name: "solid",
+  label: "Solid",
+  package: "@dropletsjs/renderer-solid",
+  factory: "solid",
+  dependencies: ["solid-js@^1.9.0"],
+  devDependencies: ["vite-plugin-solid@^2.11.0"],
+  extension: ".tsx",
+  jsxImportSource: "solid-js",
+};
 
 /** A script droplet: `+droplet.script.ts`, plain browser code run with `(data, el)`. Built in. */
 export const SCRIPT: Framework = {

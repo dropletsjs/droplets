@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { langOfFile, readExportedFlags } from "../../src/core/flags.ts";
-import { FRAMEWORKS, frameworkNamed, kindNamed } from "../../src/add/catalog.ts";
+import { FRAMEWORKS, frameworkNamed, kindNamed, SOLID_1 } from "../../src/add/catalog.ts";
 import { flagsFor, scriptFlags, type Target } from "../../src/add/flags.ts";
 import { dropletFileChoices, dropletFiles, type DropletFile } from "../../src/add/templates.ts";
 
@@ -41,7 +41,7 @@ describe("dropletFiles()", () => {
     for (const [framework, source] of [
       ["react", "react"],
       ["preact", "preact"],
-      ["solid", "solid-js"],
+      ["solid", "@solidjs/web"],
       ["hono-jsx", "hono/jsx"],
     ] as const) {
       const files = dropletFiles(spec(framework, ["error"]));
@@ -58,6 +58,17 @@ describe("dropletFiles()", () => {
     expect(files["+droplet.tsx"]).toContain("const { greeting } = data;");
     expect(files["+droplet.tsx"]).not.toMatch(/\buse\b/);
     expect(files["+error.tsx"]).toContain('<p class="error">{error.message}</p>');
+  });
+
+  it("writes Solid 2, and Solid 1.9 for a project that has it", () => {
+    const solid2 = dropletFiles(spec("solid", ["server", "error"]));
+    expect(solid2["+droplet.tsx"]).toContain("const data = createMemo(() => props.data);");
+    expect(solid2["+droplet.tsx"]).not.toContain("createResource");
+    const solid1 = dropletFiles({ ...spec("solid", ["server", "error"]), framework: SOLID_1 });
+    expect(solid1["+droplet.tsx"]).toMatch(/^\/\*\* @jsxImportSource solid-js \*\//);
+    expect(solid1["+error.tsx"]).toMatch(/^\/\*\* @jsxImportSource solid-js \*\//);
+    expect(solid1["+droplet.tsx"]).toContain("createResource(() => data)[0]");
+    expect(solid1["+droplet.tsx"]).not.toMatch(/createMemo|@solidjs\/web/);
   });
 
   it("builds data.greeting from the loads it writes, and shows handleError's message", () => {

@@ -18,7 +18,7 @@ describe("AGENTS.md", () => {
     expect(text).toContain("Frameworks: React, Solid, Handlebars. Adapters: node, deno (`vite build` targets node).");
     expect(text).toContain("| `pnpm run build:deno` |");
     expect(text).toContain("pnpm exec djs add <name> --framework react");
-    expect(text).toContain("`/** @jsxImportSource solid-js */`");
+    expect(text).toContain("`/** @jsxImportSource @solidjs/web */`");
     expect(text).toContain("- Handlebars: the comment the template opens with");
     expect(text).not.toContain("- Svelte:");
     expect(text).toContain("/droplets/hello-react?who=Ana");

@@ -62,10 +62,10 @@ repository, and removes it afterwards.
 - `CLAUDE.md` is written only for the `pair` case (`--claude`). `test/create.test.ts:104`
 - `--inject-tool` writes `dev: { injectTool: true }` into `droplets.config.ts`. `test/create.test.ts:106`
 - `djs sync` writes `.droplets/tsconfig.json`; then `tsc -p tsconfig.json` runs. `test/create.test.ts:109`
-- Cloudflare build: `everything` with `DROPLETS_ADAPTER=cloudflare` writes `dist/worker.js`. `test/create.test.ts:119`
-- Node build writes `dist/server.js`, started with `PORT` set and waited for (`waitForServer`) on the first starter droplet until its `x-droplets-build` is this build's (`fromBuild`). `test/create.test.ts:135`
-- Ports come from `onFreePort()` of `@dropletsjs/shared/vitest`, one per case, a new one when another process takes it before the server binds it. `test/create.test.ts:129`
-- Starter droplet answers 200 with `<h1>Hello Ana!</h1>` for `?who=Ana`, HTML comments stripped. `test/create.test.ts:151`
+- Cloudflare build: `everything` with `DROPLETS_ADAPTER=cloudflare` writes `dist/worker.js`. `test/create.test.ts:116`
+- Node build writes `dist/server.js`, started with `PORT` set and waited for (`waitForServer`) on the first starter droplet until its `x-droplets-build` is this build's (`fromBuild`). `test/create.test.ts:132`
+- Ports come from `onFreePort()` of `@dropletsjs/shared/vitest`, one per case, a new one when another process takes it before the server binds it. `test/create.test.ts:126`
+- Starter droplet answers 200 with `<h1>Hello Ana!</h1>` for `?who=Ana`, HTML comments stripped. `test/create.test.ts:148`
 - Test and hook timeout 300 s. `vitest.config.ts:7`
 - Test script is `vitest run`. `package.json:9`
 - `.tmp/` is gitignored. `../../.gitignore:56`

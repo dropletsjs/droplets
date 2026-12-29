@@ -114,7 +114,7 @@ HTML page that embeds it:
 - `--help` prints the usage and exits 0. `src/index.ts:199`, `src/index.ts:246`
 - `--frameworks` and `--adapters` are comma lists; an unknown name throws `--<flag> <name>: expected <list>`, an empty one `--<flag>: name at least one of <list>`. `src/choices.ts:153`, `src/choices.ts:156`
 - `--frameworks` and `--adapters` drop repeats and end in catalog and `ADAPTERS` order, whatever order the flag gave. `src/choices.ts:157`, `src/choices.ts:208`
-- `--frameworks` accepts `hono` for `hono-jsx` and refuses `script`. `../droplets/src/add/catalog.ts:136`
+- `--frameworks` accepts `hono` for `hono-jsx` and refuses `script`. `../droplets/src/add/catalog.ts:148`
 - `--pm` outside `npm`, `pnpm`, `yarn`, `bun`, `deno` throws `--pm <value>: expected …`. `src/choices.ts:198`
 - `--element` that is not a valid custom element name throws `--element <name>: lowercase letters, digits and a hyphen, starting with a letter: my-widgets`. `src/choices.ts:107`, `src/choices.ts:202`
 - Usage text says `--element` defaults to the folder name, or `<folder>-droplets` when it has no hyphen, which is what `suggestElement` does. `src/choices.ts:127`, `src/choices.ts:100`, `test/choices.test.ts:79`
@@ -127,7 +127,7 @@ HTML page that embeds it:
 - Cancelling a prompt prints `Nothing written.` and exits 1. `src/index.ts:33`
 - Package name: the folder's base name lowercased, runs outside `[a-z0-9._-]` as `-`, leading `.`, `_`, `-` and trailing `-` trimmed; empty becomes `droplets`. `src/choices.ts:87`
 - Element suggestion: the package name without leading non-letters; itself when a valid element name, else `<name>-droplets`; nothing left gives `my-droplets`. `src/choices.ts:98`
-- Package manager detection: `npm_config_user_agent`, else the nearest lockfile from the working directory, else npm. `src/index.ts:126`, `../droplets/src/add/install.ts:45`
+- Package manager detection: `npm_config_user_agent`, else the nearest lockfile from the working directory, else npm. `src/index.ts:126`, `../droplets/src/add/install.ts:46`
 - Files: a file that already exists stops the run before anything is written (`these files exist already: …`), except `AGENTS.md` and `CLAUDE.md`; each new file is written with `wx`. `src/index.ts:162`, `src/index.ts:166`
 - Files: an existing `AGENTS.md` gets the `## Droplets` section appended (the same guidance, headings one level down), unless it has a `## Droplets` line already. `src/files.ts:397`, `src/agents.ts:45`
 - Files: an existing `CLAUDE.md` (with `--claude`) gets an `@AGENTS.md` line appended, unless it has `@AGENTS.md` or `@./AGENTS.md` on a line already. `src/files.ts:400`
@@ -147,7 +147,7 @@ HTML page that embeds it:
 - `package.json` `sync` and `prepare` are `djs sync`; `typecheck` is `djs sync && tsc -p tsconfig.json`. `src/files.ts:38`
 - `package.json` is `private: true`, `type: module`, dependencies and devDependencies sorted by name. `src/files.ts:48`, `src/files.ts:86`
 - `package.json` dependencies: `@dropletsjs/droplets` and each framework's own packages. `src/files.ts:68`
-- `package.json` devDependencies: devtools, the adapters, the renderers, the frameworks' types and compile plugins (`vite-plugin-solid`), `vite`, `typescript`, `@types/node`, Tailwind when chosen, `wrangler` with Cloudflare. `src/files.ts:74`
+- `package.json` devDependencies: devtools, the adapters, the renderers, the frameworks' types and compile plugins (`@solidjs/vite-plugin`), `vite`, `typescript`, `@types/node`, Tailwind when chosen, `wrangler` with Cloudflare. `src/files.ts:74`
 - `vite.config.ts` calls one adapter directly; several pick by `process.env["DROPLETS_ADAPTER"]`, falling back to the default. `src/files.ts:110`
 - `vite.config.ts` always adds `dropletsDevtools()` after `droplets()`. `src/files.ts:127`
 - `vite.config.ts` sets `css: { tailwind: true }` with Tailwind. `src/files.ts:115`
