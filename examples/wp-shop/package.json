@@ -12,7 +12,7 @@
     "start:container": "sh scripts/start.sh",
     "sync": "djs sync",
     "clean": "rm -rf dist wp-shop.db wp-shop.db-* test/.tmp",
-    "typecheck": "djs sync && vue-tsc -p tsconfig.json && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --compiler-warnings \"action_deprecated:ignore\"",
+    "typecheck": "djs sync && vue-tsc -p tsconfig.json && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "vitest run"
   },
   "dependencies": {

@@ -48,7 +48,7 @@
     {/if}
   </p>
   <p class="stock stock-{product.stockState}">{stockLabel(product.stockState, product.stock)}</p>
-  <form method="post" {action} use:enhanceDropletForm={{ action: "add", onResult: toast }}>
+  <form method="post" {action} {@attach enhanceDropletForm({ action: "add", onResult: toast })}>
     <input type="hidden" name="productId" value={product.id} />
     <button class="button primary" disabled={out}>
       {out ? "Out of stock" : added ? "✓ Added" : "Add to cart"}
