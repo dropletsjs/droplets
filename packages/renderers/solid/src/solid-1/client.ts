@@ -23,7 +23,7 @@ import {
   type JSX,
 } from "solid-js";
 import { hydrate as solidHydrate, render as solidRender } from "solid-js/web";
-import { ensureHydrationState } from "./client-setup.ts";
+import { ensureHydrationState } from "../client-setup.ts";
 import { liveProps, setters, type Handle } from "./live-props.ts";
 import { COMPONENT_NOT_RENDERABLE, dropletsError } from "@dropletsjs/droplets/errors";
 

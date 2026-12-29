@@ -3,11 +3,18 @@ import { base, graphCheck } from "@dropletsjs/shared/tsdown";
 
 export default defineConfig({
   ...base,
-  entry: ["./src/index.ts", "./src/server.ts", "./src/client.ts", "./src/client-dev.ts", "./src/client-setup.ts", "./src/form.ts"],
+  entry: [
+    "./src/index.ts",
+    "./src/client-setup.ts",
+    "./src/form.ts",
+    "./src/solid-1/server.ts",
+    "./src/solid-1/client.ts",
+    "./src/solid-1/client-dev.ts",
+  ],
   plugins: [
     graphCheck({
-      client: ["client", "client-dev", "client-setup", "form"],
-      server: ["index", "server"],
+      client: ["client-setup", "form", "solid-1/client", "solid-1/client-dev"],
+      server: ["index", "solid-1/server"],
     }),
   ],
 });

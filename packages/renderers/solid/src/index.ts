@@ -66,9 +66,9 @@ export function solid(options: SolidRendererOptions = {}): DropletRenderer {
     ...(options.plugin === false
       ? {}
       : { plugins: (scope) => [solidPlugin({ ...pluginOptions, ...(scope.include ? { include: scope.include } : {}) })] }),
-    server: resolve(packageRoot, "dist/server.js"),
-    client: resolve(packageRoot, "dist/client.js"),
-    clientDev: resolve(packageRoot, "dist/client-dev.js"),
+    server: resolve(packageRoot, "dist/solid-1/server.js"),
+    client: resolve(packageRoot, "dist/solid-1/client.js"),
+    clientDev: resolve(packageRoot, "dist/solid-1/client-dev.js"),
     // Solid's hydration state (`window._$HY`), defined once per page.
     clientSetup: resolve(packageRoot, "dist/client-setup.js"),
   };

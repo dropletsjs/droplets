@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSignal } from "solid-js";
 import { delegateEvents, getNextElement, insert, runHydrationEvents, template } from "solid-js/web";
 import type { ClientRenderContext, DropletChildrenHost } from "@dropletsjs/droplets";
-import { hydrate, mount, unmount } from "../src/client.ts";
+import { hydrate, mount, unmount } from "../../src/solid-1/client.ts";
 
 // `+droplet.tsx` as `vite-plugin-solid` compiles it for the browser (hydratable):
 // <section><h1 data-testid="greeting">{props.data.greeting}</h1>
