@@ -12,7 +12,7 @@
     "start": "node --env-file-if-exists=.env dist/server.js",
     "sync": "djs sync",
     "clean": "rm -rf dist .uploads shop.db",
-    "typecheck": "djs sync && vue-tsc -p tsconfig.json && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "typecheck": "djs sync && vue-tsc -p tsconfig.json && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --compiler-warnings \"action_deprecated:ignore\"",
     "test": "vitest run",
     "generate:data": "node scripts/generate-data.mjs",
     "generate:images": "node scripts/generate-images.mjs"

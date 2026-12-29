@@ -170,7 +170,7 @@ mode and without it, on a copy of the fixture in `test/fixtures/.app-sync`.
 - Dependency is `@sveltejs/vite-plugin-svelte` `^7.3.1`; peers are `@dropletsjs/droplets`, `svelte` `^5.5.0`, `vite` `^8.0.0`. `package.json:59`, `package.json:62`
 - Node engine is `>=24`. `package.json:48`
 - Build script runs tsdown, then the tests. `package.json:51`
-- Typecheck is `svelte-check --fail-on-warnings`. `package.json:55`
+- Typecheck is `svelte-check --fail-on-warnings`, with `action_deprecated` and `await_block_deprecated` ignored: the package and its fixtures use `use:` and `{#await}`. `package.json:55`
 - `svelte.config.js` in this package turns async mode on for `svelte-check` only; Vite reads none of it. `svelte.config.js:3`
 - `DropletProps.data` is `Data`, the value; `test/types/droplet-props.svelte` reads it directly, with `await` and with `{#await}`, under `svelte-check`. `src/index.ts:37`, `test/types/droplet-props.svelte:9`
 - Conformance runs with async mode in `test/conformance.test.ts` and without it in `test/conformance-sync.test.ts`, on a copy of the fixture in `test/fixtures/.app-sync`. `test/conformance.test.ts:11`, `test/conformance-sync.test.ts:11`
