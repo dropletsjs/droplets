@@ -20,7 +20,7 @@ export type Framework = {
   factory: string;
   /** The framework itself, installed as dependencies. */
   dependencies: string[];
-  /** Types and the like, installed as dev dependencies next to the renderer. */
+  /** Types and the renderer's optional peers, installed as dev dependencies next to it. */
   devDependencies: string[];
   /** The component extension written: `+droplet<extension>`. */
   extension: string;
@@ -73,7 +73,7 @@ export const FRAMEWORKS: readonly Framework[] = [
     package: "@dropletsjs/renderer-solid",
     factory: "solid",
     dependencies: ["solid-js@^1.9.0"],
-    devDependencies: [],
+    devDependencies: ["vite-plugin-solid@^2.11.0"],
     extension: ".tsx",
     jsxImportSource: "solid-js",
   },

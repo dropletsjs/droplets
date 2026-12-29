@@ -74,7 +74,7 @@ export function packageJson(choices: Choices): string {
       spec({ name: "@dropletsjs/devtools" }),
       ...ADAPTERS.filter((a) => choices.adapters.includes(a.value)).map((a) => spec({ name: a.package })),
       ...choices.frameworks.map((f) => spec({ name: f.package })),
-      // The catalog's types (`@types/react`) at the version the example is tested with.
+      // The catalog's types (`@types/react`) and compile plugins at the version the example is tested with.
       ...choices.frameworks.flatMap((f) => f.devDependencies.map((entry) => spec({ name: packageName({ spec: entry }) }))),
       spec({ name: "vite" }),
       spec({ name: "typescript" }),
