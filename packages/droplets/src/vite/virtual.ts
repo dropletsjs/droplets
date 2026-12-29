@@ -598,8 +598,8 @@ export type CreateClientModuleCodeInput = {
  * `droplets:hot-fallback` for an edit no framework HMR took, and with a
  * renderer that has a `clientDev` module exports `update(handle, data,
  * info)`, for a load edit. `host` is the
- * children host, `info` carries the server's `renderId`, the
- * server-rendered markers, the `form` a form action's result rendered
+ * children host, `info` carries the server's `renderId` and hydration
+ * records, the server-rendered markers, the `form` a form action's result rendered
  * with, and, for a droplet
  * mounted with `data` still to come, `handleError`: the renderer's error
  * boundary then shows the error page in place of what fails to render.
@@ -685,6 +685,7 @@ async function show(module, kind, target, props, host, info) {
     children: host,
     renderId: (hydrating && info?.renderId) || freshRenderId(),
     markers: hydrating && info?.markers ? info.markers : () => [],
+    ...(hydrating && info?.records !== undefined ? { records: info.records } : {}),
     // The page in \`window.location\`: what the server wrote from \`event.host\`.
     actionUrl: actionUrlFor(location, ${id}, info?.props, browserPage()),
     // For an engine that renders after an await: the render in progress again.

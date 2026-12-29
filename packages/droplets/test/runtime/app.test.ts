@@ -1659,6 +1659,42 @@ describe("createDropletsApp: setHeaders in a droplet's load", () => {
     }
   });
 
+  it("puts the renderer's hydration records in the payload, of the droplet and of the error page", async () => {
+    const recordsWire = { value: [["k", "1970-01-01T00:00:00.000Z"]], transported: [[[0, 1], "Date"]] as [[number, number], string][] };
+    const records = { records: recordsWire.value, transported: [[["records", 0, 1], "Date"]] };
+    const live = fakeApp({ renderDroplet: async () => ({ html: "<p>x</p>", hasLoad: false as const, serverData: { n: 1 }, recordsWire }) });
+    const html = await (await live.app.request("/droplets/hello")).text();
+    expect(payload({ html, payload: "data" })).toEqual({ data: { n: 1 }, ...records });
+
+    const failed = fakeApp({
+      renderDroplet: async () => ({ failed: true as const, error: { message: "Sorry" } }),
+      renderError: async () => ({ html: "<p>Sorry</p>", recordsWire }),
+    });
+    const page = await (await failed.app.request("/droplets/hello")).text();
+    expect(payload({ html: page, payload: "data" })).toEqual({ error: { message: "Sorry" }, ...records });
+
+    const building = fakeApp({
+      building: true,
+      renderDroplet: async () => ({ html: "<p>x</p>", hasLoad: false as const, serverData: {}, recordsWire }),
+    });
+    expect(await (await building.app.request("/droplets/hello")).json()).toMatchObject({ records: recordsWire });
+  });
+
+  it("serves a stored render with its hydration records, their host tokens replaced", async () => {
+    const stored = { html: "<p>x</p>", records: { value: [["k", "__$DROPLET_HOST$__/a"]], transported: [] } };
+    for (const kind of [
+      { hasLoad: false as const, data: {} },
+      { failed: true as const, error: { message: "Sorry" } },
+    ]) {
+      const { app } = fakeApp({
+        getDropletMeta: () => ({ exists: true, ssr: true, hydrate: true, prerender: true }),
+        loadPrerendered: () => ({ ...stored, ...kind }),
+      });
+      const html = await (await app.request("http://drops.test/droplets/docs")).text();
+      expect(payload({ html, payload: "data" })).toMatchObject({ records: [["k", "http://drops.test/a"]] });
+    }
+  });
+
   it("hands the build what the load set, to store with the render", async () => {
     const { app } = fakeApp({
       building: true,

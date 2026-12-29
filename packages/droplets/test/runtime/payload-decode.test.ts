@@ -40,6 +40,11 @@ describe("decodePayload", () => {
     expect((decodePayload({ envelope })["form"] as { at: unknown }).at).toEqual(new Date(0));
   });
 
+  it("decodes the renderer's hydration records", () => {
+    const envelope = { data: {}, records: [["k", "2026-01-01T00:00:00.000Z"]], transported: [[["records", 0, 1], "Date"]] };
+    expect(decodePayload({ envelope })["records"]).toEqual([["k", new Date("2026-01-01T00:00:00.000Z")]]);
+  });
+
   it("decodes the server payload's data under server", () => {
     const server = encodePayload({ value: { tags: new Set(["a"]) }, what: "server data" });
     const envelope = JSON.parse(JSON.stringify(wireEnvelope({ parts: { server } })));
@@ -58,8 +63,8 @@ describe("decodePayload", () => {
       [[[["data", "at"], "Money"]], /no transport named "Money"/],
       [[[["data", "at"], "toString"]], /no transport named "toString"/],
       [[[["data", "at"], "__proto__"]], /no transport named "__proto__"/],
-      [[[["error"], "Date"]], /outside data, server, form and settled/],
-      [[[["transported"], "Set"]], /outside data, server, form and settled/],
+      [[[["error"], "Date"]], /outside data, server, form, records and settled/],
+      [[[["transported"], "Set"]], /outside data, server, form, records and settled/],
       [[[["data", "__proto__"], "Date"]], /key the payload does not have/],
       [[[["data", "constructor"], "Date"]], /key the payload does not have/],
       [[[["data", "missing"], "Date"]], /key the payload does not have/],

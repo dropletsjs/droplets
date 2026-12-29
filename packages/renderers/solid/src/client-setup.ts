@@ -1,6 +1,6 @@
 /**
- * Solid's per-page hydration state, `window._$HY`, which `hydrate()` from
- * `solid-js/web` reads. Solid expects the host page to define it with
+ * Solid's per-page hydration state, `window._$HY`, which `hydrate()` of
+ * Solid's web package reads. Solid expects the host page to define it with
  * `generateHydrationScript()`; a droplet is a fragment on someone else's
  * page, so this module defines it in code instead. Core imports it for its
  * side effects from every Solid droplet's client module, before anything
@@ -16,7 +16,7 @@
 export type SolidHydrationState = {
   events: null;
   completed: null;
-  /** Resources Solid's streaming serializes; unused here but read by `hydrate()`. */
+  /** What async work settled to on the server, by hydration key: on Solid 2 each droplet's records, while it hydrates. */
   r: Record<string, unknown>;
   fe(): void;
   /** Set by Solid on the first event after a hydration; reset per droplet. */

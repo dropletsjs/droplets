@@ -32,7 +32,7 @@ import {
 export type PayloadTransport = { name: string; encode: (value: unknown) => unknown };
 
 /** What travels: names the payload in a contract error. */
-export type PayloadKind = "server data" | "load result" | "action result";
+export type PayloadKind = "server data" | "load result" | "action result" | "hydration records";
 
 const CONTRACT = Symbol.for("droplets.payload-contract");
 
@@ -230,14 +230,15 @@ export function encodePayload({ value, what, droplet, transports = [] }: EncodeP
 export type WireEnvelopeInput = {
   /** Fields as they are (`type`, `status`): plain by construction. */
   fields?: Record<string, unknown>;
-  /** Encoded parts by key (`data`, `form`): their tables join, rooted at the envelope. */
+  /** Encoded parts by key (`data`, `form`, `records`): their tables join, rooted at the envelope. */
   parts: Record<string, Encoded | undefined>;
 };
 
 /**
  * The envelope as it goes out: `fields`, each part's tree under its key,
  * `transported` when any part has a transported value, `settled` and
- * `render` when one has a promise. Without them, exactly what plain JSON would be.
+ * `render` when one has a promise. Parts of one render may hold the same
+ * promise: its value goes once. Without them, exactly what plain JSON would be.
  */
 export function wireEnvelope({ fields = {}, parts }: WireEnvelopeInput): Record<string, unknown> {
   const envelope: Record<string, unknown> = { ...fields };
@@ -251,13 +252,13 @@ export function wireEnvelope({ fields = {}, parts }: WireEnvelopeInput): Record<
   }
   for (const [key, part] of Object.entries(parts)) {
     if (!part?.settled) continue;
-    // One envelope carries one render's promises.
-    if (settled) throw dropletsError({ message: PAYLOAD_PROMISES_MIXED, params: { key } });
-    settled = {};
+    settled ??= {};
     for (const { id, value, transported: table } of part.settled) {
+      // One envelope carries one render's promises.
       const of = id.slice(0, id.lastIndexOf(":"));
       if (record !== undefined && of !== record) throw dropletsError({ message: PAYLOAD_PROMISES_MIXED, params: { key } });
       record = of;
+      if (Object.hasOwn(settled, id)) continue;
       settled[id] = value;
       for (const [path, name] of table) transported.push([[SETTLED_KEY, id, ...path], name]);
     }

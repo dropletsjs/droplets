@@ -119,8 +119,8 @@ export const RENDERER_MISSING = {
 export const RENDERER_OUTPUT_INVALID = {
   code: "renderer-output-invalid",
   level: "error",
-  what: "the renderer must return HTML as a string or { html, head }",
-  fix: "return a string or { html, head } from the renderer's render()",
+  what: "the renderer must return HTML as a string or { html, head, records }",
+  fix: "return a string or { html, head, records } from the renderer's render()",
 } satisfies AnyMessage;
 
 export const ENTRIES_NOT_ARRAY = {
@@ -384,7 +384,7 @@ export const FORM_PAGE_WITHOUT_ORIGIN = {
 export const PAYLOAD_PROMISES_MIXED = {
   code: "payload-promises-mixed",
   level: "error",
-  what: ({ key }: { key: string }) => `one payload would carry promises of two parts or of two renders (${key})`,
+  what: ({ key }: { key: string }) => `one payload would carry promises of two renders (${key})`,
   fix: BUG,
 } satisfies AnyMessage;
 
@@ -570,7 +570,7 @@ export const RUNTIME_PAGES: ErrorPages = {
   "renderer-missing": {
     when: "On the server, when the SSR bundle meets a droplet whose renderer it does not hold, after a change it has not been rebuilt for.",
   },
-  "renderer-output-invalid": { when: "On the server, when a renderer's render() returns neither a string nor { html, head }." },
+  "renderer-output-invalid": { when: "On the server, when a renderer's render() returns neither a string nor { html, head, records }." },
   "entries-not-array": {
     when: "In vite build, when a prerendered droplet's entries() in +droplet.server.ts returns something other than an array.",
   },
@@ -654,7 +654,7 @@ export const RUNTIME_PAGES: ErrorPages = {
   "cookie-path-not-absolute": { when: 'On the server, when cookies.set, delete or serialize gets a path that does not start with "/".' },
   "droplet-middleware-missing": { when: "On the server, when a route that needs the droplet middleware runs without it. It never should." },
   "payload-promises-mixed": {
-    when: "On the server, when one payload would carry promises of two parts or of two renders (only one render's load data is settled). It never should.",
+    when: "On the server, when one payload would carry promises of two renders (only one render's load data is settled). It never should.",
   },
   "form-page-without-origin": {
     when: "On the server, when a form posted without JavaScript goes back to a page without an origin. It never should.",

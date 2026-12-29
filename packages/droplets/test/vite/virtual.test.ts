@@ -359,6 +359,7 @@ describe("createClientModuleCode", () => {
     expect(code).toContain('import.meta.glob("/src/droplets/hello/+droplet.js")');
     expect(code).toContain("renderer.hydrate(module, target, props, context)");
     expect(code).toContain("renderer.mount(module, target, props, context)");
+    expect(code).toContain("hydrating && info?.records !== undefined ? { records: info.records } : {}");
     // A droplet mounted with data still to come gets its error page for the boundary.
     expect(code).toContain("error: { module: errorComponent, handle: info.handleError }");
     expect(code).toContain("export async function handleError(error)");

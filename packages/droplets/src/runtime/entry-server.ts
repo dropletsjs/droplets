@@ -121,7 +121,7 @@ type RenderWithInput = {
   renderId?: string | undefined;
 };
 
-type RenderedComponent = { html: string; head: string | undefined; renderId: string };
+type RenderedComponent = { html: string; head: string | undefined; records: unknown; renderId: string };
 
 /**
  * Renders a component through its renderer. The `children` value the
@@ -148,11 +148,19 @@ async function renderWith({
   const output: ServerRenderOutput = info
     ? await withRequestInfo({ ...info, render: { droplet, props: dropletProps } }, () => renderer.render(module, props, context))
     : await renderer.render(module, props, context);
-  if (typeof output === "string") return { html: output, head: undefined, renderId };
+  if (typeof output === "string") return { html: output, head: undefined, records: undefined, renderId };
   if (typeof output?.html !== "string") {
     throw dropletsError({ message: RENDERER_OUTPUT_INVALID, droplet });
   }
-  return { html: output.html, head: output.head, renderId };
+  return { html: output.html, head: output.head, records: output.records, renderId };
+}
+
+type RecordsWireInput = { entry: DropletRegistryEntry; records: unknown; droplet: string };
+
+/** The renderer's hydration records in their wire form, for a droplet that hydrates. */
+function recordsWireOf({ entry, records, droplet }: RecordsWireInput): { recordsWire?: Encoded } {
+  if (records === undefined || entry.hydrate === false) return {};
+  return { recordsWire: encodePayload({ value: records, what: "hydration records", droplet }) };
 }
 
 type IsAnswerInput = { error: unknown; event: LoadEvent };
@@ -449,7 +457,7 @@ export async function renderDroplet(name: string, event: LoadEvent, options: Ren
         ? encodePayload({ value: data, what: "load result", droplet: name })
         : undefined;
     const props = options.form === undefined ? { data } : { data, form: options.form };
-    const { html, head } = await renderWith({
+    const { html, head, records } = await renderWith({
       renderer: entry.renderer,
       module,
       props,
@@ -468,6 +476,7 @@ export async function renderDroplet(name: string, event: LoadEvent, options: Ren
       ...(dataWire ? { dataWire } : {}),
       ...(hasLoad ? {} : { hasLoad: false as const }),
       renderId,
+      ...recordsWireOf({ entry, records, droplet: name }),
       ...(head === undefined ? {} : { head }),
     };
   } catch (error) {
@@ -492,7 +501,7 @@ export async function renderError(name: string, error: unknown, props: Record<st
   } catch (handleError) {
     throw new UnhandledDropletError({ droplet: name, message: HANDLE_ERROR_THREW, file: "+droplet.ts", cause: handleError });
   }
-  const { html, head, renderId } = await renderWith({
+  const { html, head, records, renderId } = await renderWith({
     renderer: entry.renderer,
     module,
     props: { error: shown },
@@ -500,7 +509,7 @@ export async function renderError(name: string, error: unknown, props: Record<st
     kind: "error",
     dropletProps: props,
   });
-  return { body: html, html, renderId, ...(head === undefined ? {} : { head }) };
+  return { body: html, html, renderId, ...recordsWireOf({ entry, records, droplet: name }), ...(head === undefined ? {} : { head }) };
 }
 
 export { tokenNonce };

@@ -192,12 +192,17 @@ describe.each(PACKAGES)("%s, packed", (path) => {
     }
   });
 
-  it.runIf(path === "renderers/solid")("needs no optional peer, in its code or its types", () => {
+  it.runIf(path === "renderers/solid")("needs an optional peer in the Solid 2 runtime alone, and in no types", () => {
     const optional = Object.keys(pkg.peerDependenciesMeta ?? {}).filter((name) => pkg.peerDependenciesMeta?.[name]?.optional);
-    expect(optional).toContain("vite-plugin-solid");
+    expect(optional.toSorted()).toEqual(["@solidjs/vite-plugin", "@solidjs/web", "vite-plugin-solid"]);
     for (const peer of optional) expect(pkg.peerDependencies, peer).toHaveProperty(peer);
-    const imported = files.filter((file) => file.endsWith(".js")).flatMap((file) => importsOf(readFileSync(at(file), "utf8")));
-    expect(imported.filter((specifier) => optional.includes(specifier))).toEqual([]);
+    const importing = (folder: string) =>
+      files
+        .filter((file) => file.endsWith(".js") && file.startsWith("dist/solid-2/") === (folder === "solid-2"))
+        .flatMap((file) => importsOf(readFileSync(at(file), "utf8")))
+        .filter((specifier) => optional.includes(specifier));
+    expect(importing("others")).toEqual([]);
+    expect(new Set(importing("solid-2"))).toEqual(new Set(["@solidjs/web"]));
     // Unpacked alone, nothing it names resolves: an optional peer must not be among what TypeScript misses.
     const program = ts.createProgram(files.filter((file) => file.endsWith(".d.ts")).map(at), {
       module: ts.ModuleKind.ESNext,

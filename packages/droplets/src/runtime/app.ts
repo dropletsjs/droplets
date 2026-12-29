@@ -75,6 +75,8 @@ export type RenderResult = {
   hasLoad?: false;
   /** The id core gave this render; the browser receives it to hydrate with. */
   renderId?: string;
+  /** What the renderer's `hydrate` needs from this render (`ServerRenderOutput.records`), in its wire form. */
+  recordsWire?: Encoded;
   /** A load failed: `error` is for the error page, as it leaves the server. */
   failed?: true;
   error?: unknown;
@@ -137,6 +139,8 @@ export type PrerenderedDroplet = {
   hasLoad?: false;
   /** The id of the build-time render, for hydration. */
   renderId?: string;
+  /** The renderer's hydration records, in their wire form; `html` is this render's, the error page's included. */
+  records?: Encoded;
   failed?: true;
   error?: unknown;
   /** The nonce of the build's host tokens (see `hostTokens`), for a host-agnostic render. */
@@ -1485,14 +1489,23 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
     // Before `transform`: it sees the HTML as a live render would be.
     const values = { host, location: ctx.dropletLocation };
     const html = tokens.replaceHostTokens({ html: found.html, values, tokens: stored });
-    if (found.failed) return { ...found, html, error: tokens.replaceHostTokensInData({ data: found.error, values, tokens: stored }) };
+    if (found.failed) {
+      const page = { error: found.error, records: found.records };
+      return { ...found, html, ...tokens.replaceHostTokensInData({ data: page, values, tokens: stored }) };
+    }
     // The trees and their tables together: a key the tokens are in is in both.
     const wire = tokens.replaceHostTokensInData({
-      data: { data: found.data, transported: found.transported, settled: found.settled, loadResult: found.loadResult },
+      data: {
+        data: found.data,
+        transported: found.transported,
+        settled: found.settled,
+        loadResult: found.loadResult,
+        records: found.records,
+      },
       values,
       tokens: stored,
     });
-    return { ...found, html, data: wire.data, transported: wire.transported, settled: wire.settled, loadResult: wire.loadResult };
+    return { ...found, html, ...wire };
   }
 
   /**
@@ -1659,10 +1672,13 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
 
   type ErrorHtmlInput = { ctx: DropletContext; error: unknown };
 
+  type ErrorHtml = { html: string; renderId?: string | undefined; recordsWire?: Encoded | undefined };
+
   /** The error page's HTML with its `head` (styles), or `""` when there is none. */
-  async function errorHtml({ ctx, error }: ErrorHtmlInput): Promise<{ html: string; renderId?: string | undefined }> {
+  async function errorHtml({ ctx, error }: ErrorHtmlInput): Promise<ErrorHtml> {
     const page = options.renderError ? await options.renderError(ctx.droplet, error, ctx.event.props) : null;
-    return page ? { html: `${page.head ?? ""}${page.html ?? page.body ?? ""}`, renderId: page.renderId } : { html: "" };
+    if (!page) return { html: "" };
+    return { html: `${page.head ?? ""}${page.html ?? page.body ?? ""}`, renderId: page.renderId, recordsWire: page.recordsWire };
   }
 
   // The fragment: the droplet without a page shell, for embedding. GET takes
@@ -1678,6 +1694,8 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
     let carried = false;
     let html = "";
     let renderId: string | undefined;
+    /** The renderer's hydration records of `html`. */
+    let records: Encoded | undefined;
     let payload: DropletPayload = { data: undefined };
     /** `load`'s result, when it goes into the HTML: the `data` payload instead of the `server` one. */
     let dataWire: Encoded | undefined;
@@ -1721,7 +1739,15 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
         const nonce = buildTokens ? { nonce: buildNonce } : {};
         if (result.failed) {
           const page = await errorHtml({ ctx, error: result.error });
-          return c.json({ key, html: page.html, renderId: page.renderId, failed: true, error: result.error, ...nonce });
+          return c.json({
+            key,
+            html: page.html,
+            renderId: page.renderId,
+            ...(page.recordsWire ? { records: page.recordsWire } : {}),
+            failed: true,
+            error: result.error,
+            ...nonce,
+          });
         }
         // What the load set travels with the render, to be served with it.
         const headers = [...ctx.headers].length > 0 ? { headers: Object.fromEntries(ctx.headers) } : {};
@@ -1731,6 +1757,7 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
           key,
           html: result.html ?? result.body ?? "",
           renderId: result.renderId,
+          ...(result.recordsWire ? { records: result.recordsWire } : {}),
           data: wire.value,
           ...(wire.transported.length > 0 ? { transported: wire.transported } : {}),
           ...(wire.settled ? { settled: wire.settled } : {}),
@@ -1772,6 +1799,7 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
           if (!found.failed && found.hasLoad !== false && !ctx.noSSR && !rerunLoad) dataWire = storedData({ found });
           html = ctx.noSSR ? "" : found.html;
           renderId = found.renderId;
+          if (html) records = found.records;
           rendered = true;
         } else if (ctx.meta.ssr && !ctx.noSSR) {
           const form = action?.form;
@@ -1799,6 +1827,7 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
             if (encodeData && result.hasLoad !== false) dataWire = await dataWireOf({ ctx, result });
             html = result.html ?? result.body ?? "";
             renderId = result.renderId;
+            records = result.recordsWire;
             rendered = true;
           }
         } else {
@@ -1812,6 +1841,7 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
         const page = await errorHtml({ ctx, error: payload.error });
         html = page.html;
         renderId = page.renderId;
+        records = page.recordsWire;
       }
 
       html = liveHtml({ ctx, html });
@@ -1828,16 +1858,17 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
       // payload only: `data`, what the component gets (`load`'s result, or the
       // server data without a load), else `server`, the server data for the
       // browser's `load`. The action's result goes with it, so hydration sees
-      // the `form` the server rendered with.
+      // the `form` the server rendered with, and the records its renderer
+      // hydrates with.
       if (ctx.meta.hydrate !== false && !ctx.clientOnly) {
         if (payload.failed) {
-          envelope = { error: payload.error ?? null };
+          envelope = wireEnvelope({ fields: { error: payload.error ?? null }, parts: { records } });
         } else {
           const form = await formWire({ ctx, form: action?.form });
           if (dataWire || payload.hasLoad === false) {
-            envelope = wireEnvelope({ parts: { data: dataWire ?? (await wireOf({ ctx, payload })), form } });
+            envelope = wireEnvelope({ parts: { data: dataWire ?? (await wireOf({ ctx, payload })), form, records } });
           } else {
-            envelope = wireEnvelope({ parts: { server: await wireOf({ ctx, payload }), form } });
+            envelope = wireEnvelope({ parts: { server: await wireOf({ ctx, payload }), form, records } });
             payloadName = "server";
           }
         }

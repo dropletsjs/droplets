@@ -15,13 +15,19 @@ describe("the framework catalog", () => {
     };
     const isOptional = (name: string) => pkg.peerDependenciesMeta?.[name]?.optional === true;
     expect(pkg.name).toBe(framework.package);
+    // One range of each peer: Solid's covers two major versions.
     const peers = Object.entries(pkg.peerDependencies)
       .filter(([name]) => name !== "vite" && name !== "@dropletsjs/droplets")
-      .map(([name, range]) => ({ spec: `${name}@${range}`, optional: isOptional(name) }));
-    const specs = (optional: boolean) => peers.filter((peer) => peer.optional === optional).map((peer) => peer.spec);
-    expect(framework.dependencies.toSorted()).toEqual(specs(false).toSorted());
-    // An optional peer is a tool the renderer looks for, such as Solid's Vite plugin.
-    expect(framework.devDependencies).toEqual(expect.arrayContaining(specs(true)));
+      .map(([name, range]) => ({ name, specs: range.split(" || ").map((one) => `${name}@${one}`), isOptional: isOptional(name) }));
+    const installed = [...framework.dependencies, ...framework.devDependencies];
+    for (const peer of peers) {
+      const specs = installed.filter((spec) => packageName({ spec }) === peer.name);
+      expect(specs, peer.name).toHaveLength(peer.isOptional ? specs.length : 1);
+      expect(peer.specs, peer.name).toEqual(expect.arrayContaining(specs));
+    }
+    // An optional peer is a tool the renderer looks for, such as Solid's Vite plugin: the set for the version installed.
+    const optional = peers.filter((peer) => peer.isOptional).map((peer) => peer.name);
+    if (optional.length > 0) expect(optional.some((name) => installed.some((spec) => packageName({ spec }) === name))).toBe(true);
   });
 
   it("finds a framework by renderer name, and Hono JSX as hono too", () => {

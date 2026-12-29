@@ -358,7 +358,20 @@ export type ServerRenderContext = {
  * element: styles that must travel with the markup, or a bootstrap snippet.
  * Never a document `<head>`: fragments have none.
  */
-export type ServerRenderOutput = string | { html: string; head?: string };
+export type ServerRenderOutput =
+  | string
+  | {
+      html: string;
+      head?: string;
+      /**
+       * What the engine's hydration needs from its server render, values of
+       * the payload contract (plain data, promises of `data` included): it
+       * travels with the droplet's data, and `hydrate` gets it back as
+       * {@link ClientRenderContext.records}. A value the contract refuses
+       * fails the render. Dropped where nothing hydrates.
+       */
+      records?: unknown;
+    };
 
 /**
  * What {@link DropletRenderer.server} exports. Runs inside the SSR bundle:
@@ -413,6 +426,8 @@ export type ClientRenderContext = {
    * container out. For engines that adopt server nodes by hand.
    */
   markers(): Element[];
+  /** When hydrating, the `records` the server's `render` returned with this markup. */
+  records?: unknown;
   /**
    * Set when `mount` renders a droplet that has an error page, which is
    * when its `data` is a promise still to settle. The renderer puts the

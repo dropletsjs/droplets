@@ -26,7 +26,8 @@ const EXTENSIONS = [".ts", ".tsx", ".js", ".mjs"];
  * Sites that pass on a message already formatted elsewhere, by file and the
  * start of the call's text: the worker thread's answer, the runtime's
  * prerender answer, a manifest failure formatted by its caller, a stale
- * build's message, and a coded error `djs` caught.
+ * build's message, a coded error `djs` caught, and an error of the server's
+ * the Solid renderer rebuilds in the browser.
  */
 const PASS_THROUGH = [
   "droplets/src/core/app-thread.ts: new Error(message.error)",
@@ -35,6 +36,7 @@ const PASS_THROUGH = [
   "droplets/src/runtime/entry-client.ts: console.error(error.message)",
   "droplets/src/runtime/dev-element.ts: console.error((error as Error).message)",
   "droplets/src/cli.ts: console.error( coded ? error.message : formatMessage(",
+  "renderers/solid/src/solid-2/records.ts: new Error(String(value))",
 ];
 
 const walk = (dir: string): string[] =>
