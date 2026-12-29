@@ -1,7 +1,7 @@
 import type { ServerRenderContext } from "@dropletsjs/droplets";
 import { describe, expect, it } from "vitest";
 import { escape as solidEscape, ssr, ssrHydrationKey } from "solid-js/web";
-import { render } from "../src/server.ts";
+import { render } from "../../src/solid-1/server.ts";
 
 // `+droplet.tsx` as `vite-plugin-solid` compiles it for the server:
 // <section><h1 data-testid="greeting">{props.data.greeting}</h1><div data-testid="children">{props.children}</div></section>

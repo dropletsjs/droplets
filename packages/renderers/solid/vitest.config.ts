@@ -15,12 +15,12 @@ export default defineConfig({
     projects: [
       {
         // The factory, the Vite plugin per environment and the server module.
-        test: { name: "node", include: ["test/index.test.ts", "test/server.test.ts"], environment: "node" },
+        test: { name: "node", include: ["test/index.test.ts", "test/solid-1/server.test.ts"], environment: "node" },
       },
       {
         test: {
           name: "client",
-          include: ["test/client.test.ts"],
+          include: ["test/solid-1/client.test.ts"],
           ...happyDom,
           server: { deps: { inline: [/solid-js/] } },
         },

@@ -17,8 +17,8 @@ describe("solid()", () => {
     const byExtension = validateRenderers([renderer]);
     expect(byExtension.get(".tsx")).toEqual([renderer]);
     expect(byExtension.get(".jsx")).toEqual([renderer]);
-    expect(renderer.server).toMatch(/[\\/]dist[\\/]server\.js$/);
-    expect(renderer.client).toMatch(/[\\/]dist[\\/]client\.js$/);
+    expect(renderer.server).toMatch(/[\\/]dist[\\/]solid-1[\\/]server\.js$/);
+    expect(renderer.client).toMatch(/[\\/]dist[\\/]solid-1[\\/]client\.js$/);
     expect(renderer.clientSetup).toMatch(/[\\/]dist[\\/]client-setup\.js$/);
     expect(existsSync(renderer.server), "build the package first").toBe(true);
     expect(existsSync(renderer.client)).toBe(true);
