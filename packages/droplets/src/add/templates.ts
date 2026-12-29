@@ -359,26 +359,44 @@ function hooksError(context: Context): string {
   ].join("\n");
 }
 
+type SolidData = { primitive: string; lines: string[]; greeting: string };
+
+const SOLID_2_DATA: SolidData = {
+  primitive: "createMemo",
+  lines: [
+    "  // A value when hydrating, a promise when the element mounts it fresh: a memo awaits either.",
+    "  const data = createMemo(() => props.data);",
+  ],
+  greeting: "{data().greeting}",
+};
+
+const SOLID_1_DATA: SolidData = {
+  primitive: "createResource",
+  lines: [
+    "  // A value when hydrating, a promise when the element mounts it fresh: a resource of it suspends.",
+    "  const data = props.data;",
+    "  const value = data instanceof Promise ? createResource(() => data)[0] : () => data;",
+  ],
+  greeting: "{value()?.greeting}",
+};
+
+/** Solid 2, or 1.9 when its JSX comes from `solid-js`. */
 function solidComponent(context: Context): string {
+  const source = context.framework.jsxImportSource;
+  const data = source === "solid-js" ? SOLID_1_DATA : SOLID_2_DATA;
   return [
-    "/** @jsxImportSource solid-js */",
-    ...(context.hasData ? ['import { createResource } from "solid-js";'] : []),
+    `/** @jsxImportSource ${source} */`,
+    ...(context.hasData ? [`import { ${data.primitive} } from "solid-js";`] : []),
     ...(context.files.has("css") ? [`import "./${CSS_FILE}";`] : []),
     'import type { DropletProps } from "./$types";',
     "",
     ...flagLines({ flags: context.flags, form: constant }),
     "",
     `export default function ${context.component}(props: DropletProps) {`,
-    ...(context.hasData
-      ? [
-          "  // A value when hydrating, a promise when the element mounts it fresh: a resource of it suspends.",
-          "  const data = props.data;",
-          "  const value = data instanceof Promise ? createResource(() => data)[0] : () => data;",
-        ]
-      : []),
+    ...(context.hasData ? data.lines : []),
     "  return (",
     `    <section class="${context.className}">`,
-    `      <h1>${heading({ context, value: "{value()?.greeting}" })}</h1>`,
+    `      <h1>${heading({ context, value: data.greeting })}</h1>`,
     "      {props.children}",
     "    </section>",
     "  );",
@@ -389,7 +407,7 @@ function solidComponent(context: Context): string {
 
 function solidError(context: Context): string {
   return [
-    "/** @jsxImportSource solid-js */",
+    `/** @jsxImportSource ${context.framework.jsxImportSource} */`,
     'import type { DropletErrorProps } from "./$types";',
     "",
     `export default function ${context.component}Error(props: DropletErrorProps) {`,

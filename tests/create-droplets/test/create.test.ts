@@ -109,10 +109,7 @@ describe.each(CASES.map((c) => [c.name, c] as const))("%s", (name, { frameworks,
   it("syncs and type-checks", async () => {
     await exec(bin("djs"), ["sync"], { cwd: project, env });
     expect(existsSync(join(project, ".droplets/tsconfig.json"))).toBe(true);
-    // The renderer's types are for the project's Solid; linked here, they would find the renderer's own.
-    const paths = { "solid-js": [here("../node_modules/solid-js/types/index.d.ts")] };
-    writeFileSync(join(project, "tsconfig.check.json"), JSON.stringify({ extends: "./tsconfig.json", compilerOptions: { paths } }));
-    await exec(bin("tsc"), ["-p", "tsconfig.check.json"], { cwd: project });
+    await exec(bin("tsc"), ["-p", "tsconfig.json"], { cwd: project });
   });
 
   if (name === "everything") {

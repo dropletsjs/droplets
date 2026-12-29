@@ -271,6 +271,7 @@ renderer under `testing/`.
 - Bin `djs` is `bin/djs.js`, a committed launcher that imports `dist/cli.js`, so pnpm links it before `dist/` exists. `package.json:29`, `bin/djs.js:4`
 - `djs sync` writes `.droplets/` (every droplet's `./$types` and its tsconfig) without a dev server or a build. `src/cli.ts:17`, `src/cli.ts:31`
 - `djs add [name]` writes `src/droplets/<name>/`, asking for what `--framework`, `--target`, `--hydrate`, `--with`, `--pm` leave out; `--yes` asks nothing. `src/cli.ts:20`
+- `djs add --framework solid` writes Solid 2 and installs `solid-js`, `@solidjs/web` and `@solidjs/vite-plugin`; where the project has `solid-js` 1.x installed it writes the 1.9 component and installs `vite-plugin-solid`, never a package of the other major. `src/add/install.ts:93`, `src/add/catalog.ts:111`
 - `djs add` loads its prompts only for `add`: `sync` never imports them. `src/cli.ts:68`
 - Exports map: `.`, `./vite`, `./server`, `./env`, `./postcss`, `./testing`, `./enhance`, `./ambient` (types only), `./package.json`. `package.json:31`
 - Export `./server` is `dist/runtime/server.js`; `./enhance` is `dist/runtime/enhance.js`; `./testing` is `dist/testing/index.js`. `package.json:40`, `package.json:56`, `package.json:52`
@@ -328,7 +329,7 @@ renderer under `testing/`.
 - Script droplet is client only: `ssr` false, `hydrate` true, `prerender` false, whatever the file exports. `src/script/index.ts:43`, `src/script/index.ts:62`
 - Script droplet flag never fails the build: `hydrate = true` warns `script-hydrate-locked` (`exports hydrate = true; a script droplet is always hydrated (locked to true)`), any other flag `script-flag-ignored` (`exports <name> = <value>; this is ignored, a script droplet is client only`), with the value as the file writes it when it is no literal (`ssr = !dev`), never the generic `must be a literal` warning. `src/script/index.ts:58`, `src/script/index.ts:59`, `src/script/index.ts:60`
 - Script droplet flag warnings come once per file and flag, across rescans and environments; non-flag exports say nothing. `src/script/index.ts:46`, `src/script/index.ts:56`, `src/core/flags.ts:197`
-- `djs add --framework script` writes no flag and refuses `--target` and `--hydrate`. `src/add/flags.ts:51`, `src/add/add.ts:258`, `src/add/add.ts:264`
+- `djs add --framework script` writes no flag and refuses `--target` and `--hydrate`. `src/add/flags.ts:51`, `src/add/add.ts:260`, `src/add/add.ts:266`
 - Script droplet server render is `""`: the fragment is the element, its data payload and an empty content root. `src/script/server.ts:9`
 - Script droplet `hydrate` is `mount`; `mount` throws when the file has no default function. `src/script/client.ts:48`, `src/script/client.ts:36`
 - Renderer flag defaults: `ssr` true, `hydrate` true, `prerender` false. `src/renderer.ts:627`

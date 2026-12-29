@@ -85,7 +85,7 @@ function guidance({ pm, adapters: chosen, frameworks, tailwind, h }: GuidanceInp
       ? [
           "",
           `${jsx.map((f) => f.label).join(", ")} all use \`.tsx\`: start every \`.tsx\` file with`,
-          "its framework, e.g. `/** @jsxImportSource solid-js */`, or import from it.",
+          "its framework, e.g. `/** @jsxImportSource @solidjs/web */`, or import from it.",
         ]
       : []),
     "",

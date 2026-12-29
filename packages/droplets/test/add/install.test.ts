@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { missingPackages } from "../../src/add/add.ts";
-import { frameworkNamed } from "../../src/add/catalog.ts";
-import { coreVersion, detectPackageManager, installCommand, isInstalled } from "../../src/add/install.ts";
+import { frameworkNamed, SOLID_1 } from "../../src/add/catalog.ts";
+import { coreVersion, detectPackageManager, forProject, installCommand, isInstalled } from "../../src/add/install.ts";
 
 describe("the package manager", () => {
   it("is the one running djs, else the nearest lockfile's, else npm", () => {
@@ -68,5 +68,36 @@ describe("the package manager", () => {
     expect(
       missingPackages({ root: lone, framework: frameworkNamed({ name: "svelte" }) ?? expect.unreachable("svelte") }).devDependencies,
     ).toEqual([`@dropletsjs/renderer-svelte@${own.version}`]);
+  });
+
+  it("keeps the Solid a project has, and never installs a part of the other major", () => {
+    const solid = frameworkNamed({ name: "solid" }) ?? expect.unreachable("solid");
+    const missingIn = (solidVersion?: string) => {
+      const root = mkdtempSync(join(tmpdir(), "djs-solid-"));
+      if (solidVersion) {
+        mkdirSync(join(root, "node_modules", "solid-js"), { recursive: true });
+        writeFileSync(join(root, "node_modules", "solid-js", "package.json"), JSON.stringify({ version: solidVersion }));
+      }
+      const framework = forProject({ root, framework: solid });
+      return { framework, missing: missingPackages({ root, framework, version: "1.2.3" }) };
+    };
+    expect(missingIn("1.9.18")).toEqual({
+      framework: SOLID_1,
+      missing: { dependencies: [], devDependencies: ["@dropletsjs/renderer-solid@1.2.3", "vite-plugin-solid@^2.11.0"] },
+    });
+    expect(missingIn("2.0.6")).toEqual({
+      framework: solid,
+      missing: {
+        dependencies: ["@solidjs/web@^2.0.0"],
+        devDependencies: ["@dropletsjs/renderer-solid@1.2.3", "@solidjs/vite-plugin@^3.0.0"],
+      },
+    });
+    expect(missingIn()).toEqual({
+      framework: solid,
+      missing: {
+        dependencies: ["solid-js@^2.0.0", "@solidjs/web@^2.0.0"],
+        devDependencies: ["@dropletsjs/renderer-solid@1.2.3", "@solidjs/vite-plugin@^3.0.0"],
+      },
+    });
   });
 });

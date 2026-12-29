@@ -34,7 +34,7 @@ const PACKAGES = [
 
 const TOOLS = [
   "vite",
-  "vite-plugin-solid",
+  "@solidjs/vite-plugin",
   "typescript",
   "@types/node",
   "tailwindcss",
