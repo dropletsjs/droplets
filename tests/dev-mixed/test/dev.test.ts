@@ -322,7 +322,7 @@ describe("every renderer under vite dev", () => {
       edit(path, from, to);
       await expect.poll(() => text(page, name), { timeout: 15_000 }).toBe(now);
       // Their HMR makes the component again: its own state starts over
-      // (Svelte 5, solid-refresh), but nothing else on the page moves.
+      // (Svelte 5, Solid), but nothing else on the page moves.
       await expect.poll(() => count(page, name)).toBe("0");
       await clickTo(page, name, 1);
     }
@@ -469,6 +469,11 @@ describe("every renderer under vite dev", () => {
 
   describe("a new render contract", () => {
     const flags = "src/droplets/contract/+droplet.tsx";
+    /** Vite's watcher drops a change of a file within 50 ms of the last one. */
+    const change = async (from: string, to: string) => {
+      await new Promise((done) => setTimeout(done, 200));
+      edit(flags, from, to);
+    };
     const toasts = (page: Page) => page.locator("droplets-dev-notifications .toast");
 
     it("hydrates live when hydrate turns on, and tells of every other change without touching the droplet", async () => {
@@ -477,7 +482,7 @@ describe("every renderer under vite dev", () => {
       expect(await contract.getAttribute("data-hydrated")).toBe("false");
 
       // hydrate false → true: the server markup hydrates, live.
-      edit(flags, "export const hydrate = false;", "export const hydrate = true;");
+      await change("export const hydrate = false;", "export const hydrate = true;");
       await page.locator("[data-testid=contract][data-hydrated=true]").waitFor({ timeout: 15_000 });
       await clickTo(page, "contract", 2);
       const status = toasts(page).filter({ hasText: "contract changed its render contract: hydrate false → true" });
@@ -487,14 +492,14 @@ describe("every renderer under vite dev", () => {
       expect(await status.locator("button", { hasText: "Reload page" }).count()).toBe(0);
 
       // Between modes on a hydrated droplet: a console note, nothing else.
-      edit(flags, "export const hydrate = true;", 'export const hydrate = "visible";');
+      await change("export const hydrate = true;", 'export const hydrate = "visible";');
       await expect
         .poll(() => logs.some((line) => line.includes("contract changed its render contract: hydrate true → visible")))
         .toBe(true);
       expect(await toasts(page).filter({ hasText: "hydrate true → visible" }).count()).toBe(0);
 
       // hydrate on → false: the running component stays; a reload shows it without.
-      edit(flags, 'export const hydrate = "visible";', "export const hydrate = false;");
+      await change('export const hydrate = "visible";', "export const hydrate = false;");
       const off = toasts(page).filter({ hasText: "contract changed its render contract: hydrate visible → false" });
       await expect.poll(() => off.count(), { timeout: 15_000 }).toBe(1);
       expect(await off.getAttribute("role")).toBe("alertdialog");
@@ -502,14 +507,14 @@ describe("every renderer under vite dev", () => {
       await clickTo(page, "contract", 3);
 
       // ssr true → false: the markup stays.
-      edit(flags, "export const ssr = true;", "export const ssr = false;");
+      await change("export const ssr = true;", "export const ssr = false;");
       const ssrOff = toasts(page).filter({ hasText: "contract changed its render contract: ssr true → false" });
       await expect.poll(() => ssrOff.count(), { timeout: 15_000 }).toBe(1);
       expect(await ssrOff.getAttribute("role")).toBe("status");
       expect(await ssrOff.locator("button").filter({ hasText: "Reload page" }).count()).toBe(0);
 
       // ssr false → true: a reload renders it on the server.
-      edit(flags, "export const ssr = false;", "export const ssr = true;");
+      await change("export const ssr = false;", "export const ssr = true;");
       const ssrOn = toasts(page).filter({ hasText: "contract changed its render contract: ssr false → true" });
       await expect.poll(() => ssrOn.count(), { timeout: 15_000 }).toBe(1);
       // The newer news of the same flag replaces the older.
@@ -518,7 +523,7 @@ describe("every renderer under vite dev", () => {
       expect(await ssrOn.locator("button", { hasText: "Reload page" }).count()).toBe(1);
 
       // prerender: only a build prerenders.
-      edit(flags, "export const prerender = false;", "export const prerender = true;");
+      await change("export const prerender = false;", "export const prerender = true;");
       const prerender = toasts(page).filter({ hasText: "contract changed its render contract: prerender false → true" });
       await expect.poll(() => prerender.count(), { timeout: 15_000 }).toBe(1);
       expect(await prerender.textContent()).toContain("vite preview");
@@ -539,7 +544,7 @@ describe("every renderer under vite dev", () => {
     it("shows the notice in the dev tool when it is on the page", async () => {
       const { page, errors } = await open("?injectTool=true");
       await page.locator("droplets-devtools").waitFor({ state: "attached" });
-      edit(flags, "export const prerender = true;", "export const prerender = false;");
+      await change("export const prerender = true;", "export const prerender = false;");
       const note = page.locator("droplets-devtools .note", { hasText: "contract changed its render contract: prerender true → false" });
       await expect.poll(() => note.count(), { timeout: 15_000 }).toBe(1);
       expect(await note.evaluate((item) => getComputedStyle(item).borderLeftWidth)).toBe("3px");

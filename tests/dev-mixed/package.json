@@ -24,6 +24,8 @@
     "@dropletsjs/renderer-vue": "workspace:*",
     "@dropletsjs/shared": "workspace:*",
     "@playwright/test": "catalog:",
+    "@solidjs/vite-plugin": "catalog:",
+    "@solidjs/web": "^2.0.6",
     "@types/node": "catalog:",
     "hono": "^4.13.16",
     "lit": "^3.3.3",
@@ -31,11 +33,10 @@
     "preact-render-to-string": "^6.8.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "solid-js": "^1.9.18",
+    "solid-js": "^2.0.6",
     "svelte": "^5.57.3",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vite-plugin-solid": "catalog:",
     "vitest": "catalog:",
     "vue": "^3.5.44"
   }
