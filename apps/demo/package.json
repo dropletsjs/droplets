@@ -49,6 +49,7 @@
     "svelte-check": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
+    "vite-plugin-solid": "catalog:",
     "vitest": "catalog:",
     "vue-tsc": "catalog:",
     "wrangler": "catalog:"

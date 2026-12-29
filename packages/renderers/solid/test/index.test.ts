@@ -1,11 +1,12 @@
 import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createServer, type PluginOption, type ViteDevServer } from "vite";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createServer, type PluginOption, resolveConfig, type ResolvedConfig, type ViteDevServer } from "vite";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { validateRenderers } from "@dropletsjs/droplets";
-import { readExportedFlags } from "@dropletsjs/droplets/vite";
-import { solid } from "../src/index.ts";
+import { droplets, readExportedFlags } from "@dropletsjs/droplets/vite";
+import { solid, type SolidRendererOptions } from "../src/index.ts";
+import { fakeProject } from "./fake-project.ts";
 
 const fixture = resolve(dirname(fileURLToPath(import.meta.url)), "fixtures/app");
 
@@ -27,13 +28,52 @@ describe("solid()", () => {
     expect((renderer.plugins as (scope: object) => unknown[])({})).toHaveLength(1);
   });
 
-  it("leaves the Vite plugin out when asked", () => {
-    expect(solid({ plugin: false }).plugins).toBeUndefined();
-  });
-
   it("reads flags from the component's named exports with the default reader", () => {
     const source = `import { createSignal } from "solid-js";\nexport const ssr = false;\nexport const prerender = true;\nexport default () => <p />;\n`;
     expect(readExportedFlags(source, "x", "tsx")).toEqual({ ssr: false, prerender: true });
+  });
+});
+
+describe("solid(), in the project Vite serves", () => {
+  type ResolveInput = { root: string; options?: SolidRendererOptions };
+
+  // The tests' own folder has Solid 1.9 and its plugin: only the root tells them apart.
+  function resolveProject({ root, options }: ResolveInput): Promise<ResolvedConfig> {
+    return resolveConfig({ root, configFile: false, logLevel: "silent", plugins: [droplets({ renderers: [solid(options)] })] }, "serve");
+  }
+
+  it("runs the vite-plugin-solid of Vite's root, always with ssr", async () => {
+    const root = fakeProject({ solid: "1.9.4", hasPlugin: true });
+    const config = await resolveProject({ root, options: { vitePlugin: { dev: false, ssr: false } } });
+    expect(config.plugins.find((plugin) => plugin.name === "project-solid")?.api).toEqual({ dev: false, ssr: true });
+    expect(config.define).toMatchObject({ FROM_PROJECT_PLUGIN: "true" });
+  });
+
+  it("refuses the Solid of Vite's root, whatever the working directory has", async () => {
+    await expect(resolveProject({ root: fakeProject({ solid: "2.0.0" }) })).rejects.toMatchObject({ code: "solid-version-unsupported" });
+    await expect(resolveProject({ root: fakeProject({}) })).rejects.toMatchObject({ code: "solid-not-installed" });
+    await expect(resolveProject({ root: fakeProject({ solid: "1.9.4" }) })).rejects.toMatchObject({ code: "solid-plugin-not-installed" });
+  });
+
+  it("starts from a working directory without Solid, as `vite <root>` may", async () => {
+    const elsewhere = vi.spyOn(process, "cwd").mockReturnValue(fakeProject({}));
+    try {
+      const config = await resolveProject({ root: fakeProject({ solid: "1.9.4", hasPlugin: true }) });
+      expect(config.plugins.map((plugin) => plugin.name)).toContain("project-solid");
+    } finally {
+      elsewhere.mockRestore();
+    }
+  });
+
+  it("asks for solid-js alone with plugin: false, and adds no compile plugin", async () => {
+    const options = { plugin: false };
+    const config = await resolveProject({ root: fakeProject({ solid: "1.9.4", hasPlugin: true }), options });
+    expect(config.plugins.filter((plugin) => /solid/.test(plugin.name)).map((plugin) => plugin.name)).toEqual(["droplets:solid"]);
+    await expect(resolveProject({ root: fakeProject({ solid: "1.9.4" }), options })).resolves.toBeDefined();
+    await expect(resolveProject({ root: fakeProject({}), options })).rejects.toMatchObject({ code: "solid-not-installed" });
+    await expect(resolveProject({ root: fakeProject({ solid: "2.0.0" }), options })).rejects.toMatchObject({
+      code: "solid-version-unsupported",
+    });
   });
 });
 

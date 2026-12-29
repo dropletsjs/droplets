@@ -14,7 +14,7 @@ export default defineConfig({
   plugins: [
     graphCheck({
       client: ["client-setup", "form", "solid-1/client", "solid-1/client-dev"],
-      server: ["index", "solid-1/server"],
+      server: ["index", "solid-version", "solid-1/server"],
     }),
   ],
 });

@@ -14,8 +14,12 @@ export default defineConfig({
     testTimeout: 60_000,
     projects: [
       {
-        // The factory, the Vite plugin per environment and the server module.
-        test: { name: "node", include: ["test/index.test.ts", "test/solid-1/server.test.ts"], environment: "node" },
+        // The factory, the project's Solid, the Vite plugin per environment and the server module.
+        test: {
+          name: "node",
+          include: ["test/index.test.ts", "test/solid-version.test.ts", "test/solid-1/server.test.ts"],
+          environment: "node",
+        },
       },
       {
         test: {

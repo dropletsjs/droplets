@@ -192,6 +192,29 @@ export const HANDLEBARS_DATA_PROMISE = {
   fix: "nothing breaks; to show something while data arrives, await it in the load or pick a renderer whose components wait (Svelte, React, Vue…)",
 } satisfies AnyMessage;
 
+export const SOLID_NOT_INSTALLED = {
+  code: "solid-not-installed",
+  level: "error",
+  what: ({ root }: { root: string }) => `solid() found no solid-js installed in ${root}`,
+  fix: "install solid-js@^1.9.0, and vite-plugin-solid@^2.11.0 as a dev dependency",
+} satisfies AnyMessage;
+
+export const SOLID_PLUGIN_NOT_INSTALLED = {
+  code: "solid-plugin-not-installed",
+  level: "error",
+  what: ({ version, root }: { version: string; root: string }) =>
+    `solid() found solid-js ${version} in ${root}, but not vite-plugin-solid, which compiles its components`,
+  fix: "install vite-plugin-solid@^2.11.0 as a dev dependency, or set solid({ plugin: false }) and add a compile plugin yourself",
+} satisfies AnyMessage;
+
+export const SOLID_VERSION_UNSUPPORTED = {
+  code: "solid-version-unsupported",
+  level: "error",
+  what: ({ version, root }: { version: string; root: string }) =>
+    `solid() found solid-js ${version} in ${root}, which this version of @dropletsjs/renderer-solid does not support`,
+  fix: "install solid-js@^1.9.0, and vite-plugin-solid@^2.11.0 as a dev dependency",
+} satisfies AnyMessage;
+
 export const RENDERERS_PAGES: ErrorPages = {
   "handlebars-data-promise": {
     when: "Under vite dev and in vite build's prerender, once per Handlebars droplet whose server data or load result holds a promise; a production server says nothing.",
@@ -275,6 +298,18 @@ export const RENDERERS_PAGES: ErrorPages = {
   "lit-tag-taken": {
     when: "In the browser, when a Lit droplet hydrates and its tag is already defined by another class on the page; the droplet renders afresh.",
     see: "/renderers/lit/",
+  },
+  "solid-not-installed": {
+    when: "vite dev, vite build or djs, when the Vite config calls solid() and solid-js does not resolve from the project root.",
+    see: "/renderers/solid/",
+  },
+  "solid-plugin-not-installed": {
+    when: "vite dev, vite build or djs, when the Vite config calls solid() without plugin: false in a project on Solid 1.9 that lacks vite-plugin-solid.",
+    see: "/renderers/solid/",
+  },
+  "solid-version-unsupported": {
+    when: "vite dev, vite build or djs, when the solid-js the project has installed is of a major version the renderer has no runtime for.",
+    see: "/renderers/solid/",
   },
   "prefresh-update-failed": {
     when: "In the browser under vite dev, when Prefresh fails to apply an edit to a Preact component.",
