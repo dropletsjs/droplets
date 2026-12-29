@@ -103,10 +103,10 @@ const hasMarker = (code: string, marker: string | RegExp) => (typeof marker === 
 const DEV_MODULE = /[\\/](?:dev-element|dev-notify|dev-contract|dev-tool|dev-log|client-dev)(?:-[\w-]+)?\.js$|[\\/]devtools[\\/]/;
 
 /** Text that only a framework's development build holds. */
-const DEV_BUILD_MARKERS = ["jsxDEV", "react-stack-bottom-frame", "[Vue warn]"];
+const DEV_BUILD_MARKERS = ["jsxDEV", "react-stack-bottom-frame", "[Vue warn]", "STRICT_READ_UNTRACKED"];
 
 /** A dependency's development entry, as its package names it. */
-const DEV_BUILD_MODULE = /\.development\.[cm]?js$/;
+const DEV_BUILD_MODULE = /\.development\.[cm]?js$|[\\/]dist[\\/][\w-]+\.dev\.js$/;
 
 /** Hono's one JSX runtime is called `jsxDEV`, in production too: its modules and those calling it. */
 const HONO = /[\\/]hono[\\/]|hono-jsx[\\/]|droplets-renderer=hono-jsx/;
