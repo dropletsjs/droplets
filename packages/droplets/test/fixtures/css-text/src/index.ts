@@ -15,6 +15,11 @@ export function fail(): never {
   throwLocal();
 }
 
+/** A second caller: the minifier inlines a function called once, and its name goes with it. */
+export function failAgain(): never {
+  throwLocal();
+}
+
 export async function load(url: string): Promise<unknown> {
   if (import.meta.env.DEV) console.warn("dev only");
   return import(/* @vite-ignore */ url);
