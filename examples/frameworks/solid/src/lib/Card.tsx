@@ -1,30 +1,24 @@
 // The card every droplet of this example shows, in its own mode. The
 // modules next to it (api.ts, modes.ts) are plain TypeScript.
-import { createSignal, onMount, Show } from "solid-js";
+import { createMemo, createSignal, Errored, Loading, onSettled, Show, type Element } from "solid-js";
 import { env } from "$droplets/env/public";
 import { bumpCounter, privateFacts, readCounter, serverTime } from "./api.ts";
 import { MODES } from "./modes.ts";
-import type { Loaded, Mode, PrivateFacts } from "./types.ts";
+import type { Loaded, Mode } from "./types.ts";
 // A file the droplet imports: its URL is on the droplets server, wherever the page is.
 import logo from "./droplet.png";
 
 export function Card(props: { mode: Mode; data?: Loaded | undefined }) {
   const [hydrated, setHydrated] = createSignal(false);
-  const [count, setCount] = createSignal<number | null>(null);
-  const [fetched, setFetched] = createSignal<PrivateFacts | null>(null);
-  const [time, setTime] = createSignal<string | null>(null);
+  // From the server load where there is one, else from /api: a computation may return a promise.
+  const facts = createMemo(() => props.data ?? privateFacts());
+  // The same, and written by the button.
+  const [count, setCount] = createSignal(() => props.data?.count ?? readCounter());
 
   // Runs in the browser only, after the server markup is adopted (or mounted).
-  onMount(() => {
+  onSettled(() => {
     setHydrated(true);
-    if (props.mode !== "client") return;
-    void readCounter().then(setCount);
-    void privateFacts().then(setFetched);
-    void serverTime().then(setTime);
   });
-
-  const facts = () => props.data ?? fetched();
-  const shown = () => count() ?? props.data?.count ?? null;
 
   return (
     <article class="card" data-testid="card" data-framework="solid" data-mode={props.mode}>
@@ -48,14 +42,20 @@ export function Card(props: { mode: Mode; data?: Loaded | undefined }) {
         <dt>
           API token<small>private</small>
         </dt>
-        <dd data-testid="private">{facts() ? `${facts()!.apiToken}, channel ${facts()!.channel}` : "…"}</dd>
+        <dd data-testid="private">
+          <Fetched>{`${facts().apiToken}, channel ${facts().channel}`}</Fetched>
+        </dd>
         <dt>Rendered</dt>
         <dd data-testid="rendered">{props.data ? `on the server, ${props.data.renderedAt}` : "in the browser"}</dd>
         <Show when={props.mode === "client"}>
           <dt>
             Server time<small>/api/time</small>
           </dt>
-          <dd data-testid="time">{time() ?? "…"}</dd>
+          <dd data-testid="time">
+            <Fetched>
+              <ServerTime />
+            </Fetched>
+          </dd>
         </Show>
         <dt>Hydrated</dt>
         <dd data-testid="hydrated">{hydrated() ? "yes" : "no"}</dd>
@@ -63,7 +63,7 @@ export function Card(props: { mode: Mode; data?: Loaded | undefined }) {
 
       <div class="card-counter">
         <span class="card-count" data-testid="count">
-          {shown() ?? "…"}
+          <Fetched>{count()}</Fetched>
         </span>
         <Show when={props.mode !== "ssr-nohydrate"}>
           <button type="button" data-testid="bump" onClick={() => void bumpCounter().then(setCount)}>
@@ -73,5 +73,19 @@ export function Card(props: { mode: Mode; data?: Loaded | undefined }) {
         <small>one counter for every droplet: /api/counter</small>
       </div>
     </article>
+  );
+}
+
+function ServerTime() {
+  const time = createMemo(() => serverTime());
+  return <>{time()}</>;
+}
+
+/** What may still be on its way from /api: "…" until it is here, or when the request fails. */
+function Fetched(props: { children: Element }) {
+  return (
+    <Errored fallback="…">
+      <Loading fallback="…">{props.children}</Loading>
+    </Errored>
   );
 }

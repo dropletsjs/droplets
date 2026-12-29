@@ -482,9 +482,12 @@ importers:
       '@dropletsjs/renderer-solid':
         specifier: ^1.0.5
         version: link:../../../packages/renderers/solid
+      '@solidjs/web':
+        specifier: ^2.0.6
+        version: 2.0.6(solid-js@2.0.6)
       solid-js:
-        specifier: ^1.9.18
-        version: 1.9.20
+        specifier: ^2.0.6
+        version: 2.0.6
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -504,6 +507,9 @@ importers:
       '@dropletsjs/devtools':
         specifier: ^1.0.5
         version: link:../../../packages/devtools
+      '@solidjs/vite-plugin':
+        specifier: ^3.0.1
+        version: 3.0.1(@babel/core@7.29.16)(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@tailwindcss/vite':
         specifier: ^4.3.4
         version: 4.3.5(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -519,9 +525,6 @@ importers:
       vite:
         specifier: ^8.3.5
         version: 8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
-      vite-plugin-solid:
-        specifier: ^2.11.17
-        version: 2.11.17(solid-js@1.9.20)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       wrangler:
         specifier: ^4.157.0
         version: 4.176.1(@types/node@24.19.5)(vitest@5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)))
