@@ -287,7 +287,7 @@ place. Each renderer's `/form` subpath wraps the same
 `enhanceDropletForm(form, options?)` of `$droplets/form`:
 
 ```svelte
-<!-- Svelte: an action -->
+<!-- Svelte: an attachment -->
 <script lang="ts">
   import { actionUrl } from "$droplets/form";
   import { enhanceDropletForm } from "@dropletsjs/renderer-svelte/form";
@@ -296,8 +296,13 @@ place. Each renderer's `/form` subpath wraps the same
   const add = actionUrl<DropletActions>("add");
 </script>
 
-<form method="post" action={add} use:enhanceDropletForm={{ action: "add" }}>…</form>
+<form method="post" action={add} {@attach enhanceDropletForm({ action: "add" })}>…</form>
 ```
+
+`{@attach enhanceDropletForm(…)}` needs Droplets 1.1.0 and Svelte 5.29; on
+older versions write `use:enhanceDropletForm={{ action: "add" }}`. Options
+that read changing state go in a function:
+[Forms](/renderers/svelte/#forms) on the Svelte page.
 
 ```tsx
 // React (and Preact or Hono JSX, from @dropletsjs/renderer-preact/form or

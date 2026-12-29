@@ -82,9 +82,11 @@ and give `+error.svelte` files `css: "injected"` through
   for an action in `+droplet.server.ts`, the same URL on the server and in
   the browser: `const add = actionUrl("add")` in `<script>`, then
   `<form method="post" action={add}>`. Such a form posts as any form does.
-  The action `use:enhanceDropletForm` from `@dropletsjs/renderer-svelte/form`
-  opts it in to progressive enhancement: the submit goes by `fetch` and the
-  droplet shows the result in place. See
+  `{@attach enhanceDropletForm({ action: "add" })}`, with
+  `enhanceDropletForm` from `@dropletsjs/renderer-svelte/form`, opts it in to
+  progressive enhancement: the submit goes by `fetch` and the droplet shows
+  the result in place. Before Svelte 5.29, write
+  `use:enhanceDropletForm={{ action: "add" }}`. See
   [Actions](https://dropletsjs.dev/guides/actions/).
 
 ### Data as a promise
@@ -160,8 +162,11 @@ mode and without it, on a copy of the fixture in `test/fixtures/.app-sync`.
 - Client dev `update` returns `false` for an instance without live props (an error page), and core remounts. `src/client-dev.ts:13`
 - Client dev `update` without async mode awaits the new `data` before setting it. `src/client-dev.ts:14`
 - Client `unmount` calls `svelte`'s `unmount`, and skips `null`. `src/client.ts:122`
-- `./form` exports `enhanceDropletForm`, a Svelte action over `enhanceDropletForm` of `@dropletsjs/droplets/enhance`; its options follow the action's `update`. `src/form.svelte.js:28`, `src/form.svelte.js:39`
-- `./form` without `onResult` calls `result.update()`. `src/form.svelte.js:35`
+- `./form` exports `enhanceDropletForm`, over `enhanceDropletForm` of `@dropletsjs/droplets/enhance`: called with an element first it is a Svelte action, whose options follow its `update`; otherwise it returns an attachment, whose cleanup stops the enhancement. `src/form.svelte.js:34`, `src/form.svelte.js:46`
+- `./form` options given as a function are called as a submit needs them (`action` and `onSubmit` at the submit, `onResult` once the action answered), never while the form is attached. `src/form.svelte.js:44`, `src/form.svelte.js:56`
+- `./form` options given as an object that reads state: Svelte attaches the form again when it changes, and a submit in flight ends with the options it started with, posted once. `test/form.svelte.test.ts:196`
+- `./form` types: `{@attach enhanceDropletForm}` without the call is a type error. `test/types/enhance-form.svelte:15`
+- `./form` without `onResult` calls `result.update()`. `src/form.svelte.js:64`
 - `./form` ships as source with a `svelte` export condition. `package.json:36`
 - `.svelte` files and `form.svelte.js` are copied to `dist/` as is, for the consumer's vite-plugin-svelte. `tsdown.config.ts:9`
 - tsdown never bundles a `.svelte` import. `tsdown.config.ts:7`
@@ -174,4 +179,4 @@ mode and without it, on a copy of the fixture in `test/fixtures/.app-sync`.
 - `svelte.config.js` in this package turns async mode on for `svelte-check` only; Vite reads none of it. `svelte.config.js:3`
 - `DropletProps.data` is `Data`, the value; `test/types/droplet-props.svelte` reads it directly, with `await` and with `{#await}`, under `svelte-check`. `src/index.ts:37`, `test/types/droplet-props.svelte:9`
 - Conformance runs with async mode in `test/conformance.test.ts` and without it in `test/conformance-sync.test.ts`, on a copy of the fixture in `test/fixtures/.app-sync`. `test/conformance.test.ts:11`, `test/conformance-sync.test.ts:11`
-- Suite runs on `rendererTests` from `@dropletsjs/shared/vitest` (happy-dom). `vitest.config.ts:1`
+- Suite runs on `rendererTests` from `@dropletsjs/shared/vitest` (happy-dom), with vite-plugin-svelte and the `browser` condition for the components `test/form.svelte.test.ts` mounts. `vitest.config.ts:6`

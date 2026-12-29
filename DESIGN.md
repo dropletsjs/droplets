@@ -293,6 +293,23 @@ What ships is described by the guides at https://dropletsjs.dev; where the two d
   `fail()` alike, a hydrated droplet refreshes through `_data`: the load
   stays the one source of state.
 
+## Svelte forms: an attachment and an action (built in 1.1.0, decided 2026-12-29)
+
+- `enhanceDropletForm` of `@dropletsjs/renderer-svelte/form` is one export
+  with two forms. With an element first it is the action
+  (`use:enhanceDropletForm={options}`); otherwise it returns an attachment
+  (`{@attach enhanceDropletForm(options)}`). Svelte 5.62 deprecates `use:`,
+  so the docs show `{@attach}`; the action stays for Svelte before 5.29, and
+  the peer range stays `^5.5.0`.
+- Options may be a function, called as a submit needs them, so a state
+  change never attaches the form again. An object that reads state does
+  attach it again; a submit in flight then ends with the options it started
+  with, posted once.
+- `{@attach enhanceDropletForm}` without the call is a type error: Svelte
+  would get the action's return in place of a cleanup function.
+- The attachment is typed as a plain function of the form:
+  `svelte/attachments` does not exist before Svelte 5.29.
+
 ## Releases (decided 2026-11-12)
 
 - The first release is `1.0.0`. The public packages version together as one
@@ -500,7 +517,7 @@ export const actions = {
   const add = actionUrl<DropletActions>("add");
 </script>
 
-<form method="post" action={add} use:enhanceDropletForm={{ action: "add" }}>…</form>
+<form method="post" action={add} {@attach enhanceDropletForm({ action: "add" })}>…</form>
 ```
 
 ### Routing: one route, dispatched by content type
@@ -549,8 +566,9 @@ decides:
 
 Opt-in per form, as Kit's `use:enhance`; the element intercepts nothing on
 its own. `enhanceDropletForm(form, options?)` in `$droplets/form` (vanilla,
-returns its cleanup), wrapped by each renderer's `/form`: a Svelte action
-and a Solid directive (`use:enhanceDropletForm`), `useEnhanceDropletForm`
+returns its cleanup), wrapped by each renderer's `/form`: a Svelte
+attachment (`{@attach enhanceDropletForm(options)}`) that is an action too, a
+Solid directive (`use:enhanceDropletForm`), `useEnhanceDropletForm`
 for React, Hono JSX and Vue; `data-droplet-enhance` on a form, bound by
 `/index.js`, for Handlebars or any droplet. It:
 
