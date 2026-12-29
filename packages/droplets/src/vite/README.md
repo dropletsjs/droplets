@@ -174,9 +174,9 @@ restarts the server.
 - `__DROPLETS_BUILD_ROOT__` in a browser bundle becomes the way back to the build's root (`../../` from `droplets/<id>/client.js`); under `vite dev` it becomes `/`. `assets.ts:170`, `assets.ts:152`
 - `new URL("./x", import.meta.url)` of an existing file, in a universal project file of a server bundle, becomes a `?url` import on `bundleLocation`; server files keep theirs. `assets.ts:154`, `assets.ts:156`, `assets.ts:84`
 - `public/` is copied to `dist/client/assets/public/` and nowhere else. `assets.ts:100`
-- `public/` under `vite dev` is served at `/assets/public/*` with `cache-control: no-cache` and a sha1 `ETag`, 304 when it matches. `assets.ts:124`, `assets.ts:132`, `dev.ts:491`
+- `public/` under `vite dev` is served at `/assets/public/*` with `cache-control: no-cache` and a sha1 `ETag`, 304 when it matches. `assets.ts:124`, `assets.ts:132`, `dev.ts:527`
 - `public/` under `vite dev`: a path outside it, a folder or a missing file answers `404 Not Found`. `assets.ts:114`, `assets.ts:117`
-- `/assets/prerendered/*` under `vite dev` answers `404` as plain text, `no-store`, with `prerenderedFileNotice` (files are written by `vite build` only, with `location` and `host` set; the live fragment `/droplets/<id>`; `vite build` and `vite preview` to test them), and warns it once per path; nothing is written there. `dev.ts:332`, `dev.ts:493`, `dev.ts:499`, `dev.ts:499`
+- `/assets/prerendered/*` under `vite dev` answers `404` as plain text, `no-store`, with `prerenderedFileNotice` (files are written by `vite build` only, with `location` and `host` set; the live fragment `/droplets/<id>`; `vite build` and `vite preview` to test them), and warns it once per path; nothing is written there. `dev.ts:333`, `dev.ts:529`, `dev.ts:535`
 - `assetUrlsPlugin` is `sharedDuringBuild`: one location token nonce for every environment of a build. `assets.ts:144`
 - `buildHash` is 6 random hex characters, created per `droplets()` instance. `state.ts:85`, `state.ts:92`
 - `tokenNonce` is created per `droplets()` instance; each server bundle exports its own, `undefined` when the build fixes `location` and `host`. `state.ts:93`, `virtual.ts:297`, `virtual.ts:862`
@@ -263,6 +263,7 @@ restarts the server.
 - Dev app sends no `Link` header. `dev.ts:442`
 - Dev app re-reads `handle`, `+server.ts` routes and `handleError` from the SSR module per request. `dev.ts:396`, `dev.ts:397`, `dev.ts:399`
 - Dev app renders listed `entries` props live; nothing is prerendered. `dev.ts:415`
+- A listed entry's live render carries its render id and its hydration records, the error page's too, as a live fragment does. `dev.ts:484`, `dev.ts:493`
 - Dev app passes the request's props to `renderError`, for a live render and for a listed entry that failed, as the production app does. `dev.ts:399`, `dev.ts:436`
 - Dev `handleError`: a form action's data that cannot travel as JSON answers with its message. `dev.ts:43`
 - Dev import map: each bare key gets a `/@id/<name>` alias too. `dev.ts:428`, `externalize.ts:28`

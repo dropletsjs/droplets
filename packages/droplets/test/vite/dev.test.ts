@@ -173,6 +173,36 @@ describe("createDevApp: the error page gets the request's props", () => {
   });
 });
 
+describe("createDevApp: a listed entry hydrates as a live render does", () => {
+  const records = { value: [["k0", "value", "from the server"]], transported: [] };
+  const app = (module: SsrModule) =>
+    createDevApp({
+      server: { environments: {} } as unknown as ViteDevServer,
+      state: createInitialState(),
+      runtime: { loadSsrModule: async () => module, refreshDropletMap: async () => {}, folderById: () => new Map() },
+    });
+
+  it.each([
+    ["the droplet", { renderDroplet: async () => ({ html: "<p>ok</p>", renderId: "render-1", recordsWire: records }) }],
+    [
+      "its error page",
+      {
+        renderDroplet: async () => ({ failed: true, error: { message: "boom" } }),
+        renderError: async () => ({ html: "<p>failed</p>", renderId: "render-1", recordsWire: records }),
+      },
+    ],
+  ] satisfies [string, SsrModule][])("%s carries its render id and its records", async (_, module) => {
+    const response = await app({
+      getDropletMeta: () => ({ exists: true, ssr: true, prerender: true }),
+      prerenderKeys: async () => [propsKey({})],
+      ...module,
+    }).request("http://localhost/droplets/hello");
+    const html = await response.text();
+    expect(html).toContain('data-droplet-render="render-1"');
+    expect(html).toContain('"records":[["k0","value","from the server"]]');
+  });
+});
+
 describe("createDevApp: prerender files", () => {
   const app = (module: SsrModule = {}) =>
     createDevApp({
