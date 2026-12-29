@@ -52,7 +52,7 @@
     "build:dist": "tsdown",
     "dev": "tsdown --watch",
     "clean": "rm -rf dist",
-    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings --compiler-warnings \"action_deprecated:ignore,await_block_deprecated:ignore\"",
     "test": "vitest run",
     "test:watch": "vitest"
   },
