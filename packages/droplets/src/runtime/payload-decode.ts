@@ -22,7 +22,7 @@ import { deferred } from "./promise-registry.ts";
 export type PayloadDecoder = (json: unknown) => unknown;
 
 /** The envelope keys a transported value may sit under. */
-const PAYLOAD_KEYS: ReadonlySet<string> = new Set(["data", "server", "form", SETTLED_KEY]);
+const PAYLOAD_KEYS: ReadonlySet<string> = new Set(["data", "server", "form", "records", SETTLED_KEY]);
 
 const PROMISE_NUMBER = /^(?:0|[1-9]\d{0,8})$/;
 
@@ -210,7 +210,7 @@ function applyTable({ root, table, decoders }: ApplyTableInput): void {
     const decoder = decoders.get(name);
     if (!decoder) fail(`no transport named ${JSON.stringify(name.slice(0, 100))}`);
     const [first] = path as unknown[];
-    if (typeof first !== "string" || !PAYLOAD_KEYS.has(first)) fail("a path outside data, server, form and settled");
+    if (typeof first !== "string" || !PAYLOAD_KEYS.has(first)) fail("a path outside data, server, form, records and settled");
     if (first === SETTLED_KEY && path.length < 2) fail("a path to settled itself");
     let container: unknown = root;
     for (let index = 0; index < path.length - 1; index += 1) {

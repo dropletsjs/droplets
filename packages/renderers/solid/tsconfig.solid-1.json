@@ -1,0 +1,12 @@
+{
+  // The Solid 1.9 runtime against Solid 1.9's types: the package itself is on Solid 2.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "solid-js": ["./node_modules/solid-js-1/types/index.d.ts"],
+      "solid-js/web": ["./node_modules/solid-js-1/web/types/index.d.ts"]
+    }
+  },
+  "files": [],
+  "include": ["src/solid-1/*.ts"]
+}

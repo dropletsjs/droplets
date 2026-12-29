@@ -5,7 +5,7 @@
  * build, and the built server answering for each droplet.
  */
 import { execFile, spawn, type ChildProcess } from "node:child_process";
-import { cpSync, readFileSync, rmSync } from "node:fs";
+import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { fromBuild, onFreePort, stopServer, waitForServer } from "@dropletsjs/shared/vitest";
@@ -107,7 +107,10 @@ describe("djs add", () => {
   });
 
   it("writes droplets that type-check", async () => {
-    await exec(bin("tsc"), ["-p", "tsconfig.json"], { cwd: project });
+    // The renderer's types are for the project's Solid; linked here, they would find the renderer's own.
+    const paths = { "solid-js": [here("../node_modules/solid-js/types/index.d.ts")] };
+    writeFileSync(`${project}/tsconfig.check.json`, JSON.stringify({ extends: "./tsconfig.json", compilerOptions: { paths } }));
+    await exec(bin("tsc"), ["-p", "tsconfig.check.json"], { cwd: project });
   });
 
   it("writes droplets that build and serve", async () => {

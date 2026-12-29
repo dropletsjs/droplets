@@ -23,13 +23,15 @@ import type { DropletsManifest } from "../server/manifest.ts";
 import { PRERENDER_DIR, PRERENDERED_FILES_DIR, prerenderIndexPath, type PrerenderIndex } from "../server/prerendered.ts";
 import type { PrerenderWorkerData } from "./prerender-worker.ts";
 import type { PluginState } from "./state.ts";
-import type { SettledValue, TransportedEntry } from "../runtime/payload-wire.ts";
+import type { Encoded, SettledValue, TransportedEntry } from "../runtime/payload-wire.ts";
 
 /** What the fragment answers while building. */
 type BuildRender = {
   key: string;
   html: string;
   renderId?: string;
+  /** The renderer's hydration records, in their wire form. */
+  records?: Encoded;
   /** The server data in its wire form, and where its transported values are. */
   data?: unknown;
   transported?: TransportedEntry[];
@@ -246,7 +248,10 @@ export async function prerender({ state, ssrEntry }: PrerenderInput): Promise<Pr
         // A load that failed is stored as the render of +error.*, the
         // droplet's error boundary: answered 500 per request, as live.
         const file = prerenderFile({ droplet: entry.id, key: render.key });
-        const id = render.renderId ? { renderId: render.renderId } : {};
+        const id = {
+          ...(render.renderId ? { renderId: render.renderId } : {}),
+          ...(render.records ? { records: render.records } : {}),
+        };
         // Kept with the render, never public: what its tokens look like.
         const nonce = render.nonce ? { nonce: render.nonce } : {};
         // And the headers its load set, served with it (a failed load's error page gets none).

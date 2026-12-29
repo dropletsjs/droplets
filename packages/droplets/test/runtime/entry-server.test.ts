@@ -274,3 +274,36 @@ describe("entry-server: load's result in its wire form", () => {
     expect(await withLoad("card", event())).not.toHaveProperty("hasLoad");
   });
 });
+
+describe("entry-server: the renderer's hydration records", () => {
+  const event = () => ({ request: new Request("http://drops.test/droplets/card"), props: {} }) as LoadEvent;
+  const card = (records: unknown) => ({
+    component: async () => ({}),
+    error: async () => ({}),
+    renderer: { render: () => ({ html: "<p>x</p>", records }) },
+  });
+
+  it("encodes them with the render and with the error page's", async () => {
+    const { renderDroplet, renderError } = await entryServer({ droplets: { card: card([["k", new Date(0)]]) } });
+    const recordsWire = { value: [["k", "1970-01-01T00:00:00.000Z"]], transported: [[[0, 1], "Date"]] };
+    expect(await renderDroplet("card", event())).toMatchObject({ html: "<p>x</p>", recordsWire });
+    expect(await renderError("card", new Error("x"))).toMatchObject({ html: "<p>x</p>", recordsWire });
+  });
+
+  it("drops them for a droplet that never hydrates", async () => {
+    const { renderDroplet } = await entryServer({ droplets: { card: { ...card([() => 1]), hydrate: false } } });
+    const result = await renderDroplet("card", event());
+    expect(result?.failed).toBeUndefined();
+    expect(result).not.toHaveProperty("recordsWire");
+  });
+
+  it("answers records the payload contract refuses with the error page, naming the path", async () => {
+    vi.stubEnv("DEV", true);
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { renderDroplet } = await entryServer({ droplets: { card: card([["k", () => 1]]) } });
+    const result = await renderDroplet("card", event());
+    expect(result?.failed).toBe(true);
+    expect(String((result?.error as { message?: string } | undefined)?.message)).toMatch(/hydration records.*\[0\]\[1\] is a function/);
+    logged.mockRestore();
+  });
+});

@@ -192,19 +192,45 @@ export const HANDLEBARS_DATA_PROMISE = {
   fix: "nothing breaks; to show something while data arrives, await it in the load or pick a renderer whose components wait (Svelte, React, Vue…)",
 } satisfies AnyMessage;
 
+const INSTALL_SOLID =
+  "install solid-js@^2.0.0 and @solidjs/web@^2.0.0, and @solidjs/vite-plugin@^3.0.0 as a dev dependency (for Solid 1.9: solid-js@^1.9.0, and vite-plugin-solid@^2.11.0)";
+
 export const SOLID_NOT_INSTALLED = {
   code: "solid-not-installed",
   level: "error",
   what: ({ root }: { root: string }) => `solid() found no solid-js installed in ${root}`,
-  fix: "install solid-js@^1.9.0, and vite-plugin-solid@^2.11.0 as a dev dependency",
+  fix: INSTALL_SOLID,
+} satisfies AnyMessage;
+
+export const SOLID_WEB_NOT_INSTALLED = {
+  code: "solid-web-not-installed",
+  level: "error",
+  what: ({ version, root }: { version: string; root: string }) =>
+    `solid() found solid-js ${version} in ${root}, but not @solidjs/web, which renders its components`,
+  fix: "install @solidjs/web@^2.0.0, at the version of solid-js",
 } satisfies AnyMessage;
 
 export const SOLID_PLUGIN_NOT_INSTALLED = {
   code: "solid-plugin-not-installed",
   level: "error",
-  what: ({ version, root }: { version: string; root: string }) =>
-    `solid() found solid-js ${version} in ${root}, but not vite-plugin-solid, which compiles its components`,
-  fix: "install vite-plugin-solid@^2.11.0 as a dev dependency, or set solid({ plugin: false }) and add a compile plugin yourself",
+  what: ({ version, root, plugin }: { version: string; root: string; plugin: string; range: string }) =>
+    `solid() found solid-js ${version} in ${root}, but not ${plugin}, which compiles its components`,
+  fix: ({ plugin, range }: { version: string; root: string; plugin: string; range: string }) =>
+    `install ${plugin}@${range} as a dev dependency, or set solid({ plugin: false }) and add a compile plugin yourself`,
+} satisfies AnyMessage;
+
+export const SOLID_PLUGIN_UNSUPPORTED = {
+  code: "solid-plugin-unsupported",
+  level: "error",
+  what: ({ root }: { root: string }) => `the @solidjs/vite-plugin in ${root} has no plugin named "solid", the one that compiles components`,
+  fix: "install @solidjs/vite-plugin@^3.0.0 as a dev dependency, or set solid({ plugin: false }) and add a compile plugin yourself",
+} satisfies AnyMessage;
+
+export const SOLID_ERROR_CONTAINED = {
+  code: "solid-error-contained",
+  level: "error",
+  what: "the component threw on the server, and its own <Errored> or <Loading> took it; the error follows",
+  fix: "read the error logged after this message; to handle it yourself, set configureServerErrors({ onError }) of @solidjs/web",
 } satisfies AnyMessage;
 
 export const SOLID_VERSION_UNSUPPORTED = {
@@ -212,7 +238,7 @@ export const SOLID_VERSION_UNSUPPORTED = {
   level: "error",
   what: ({ version, root }: { version: string; root: string }) =>
     `solid() found solid-js ${version} in ${root}, which this version of @dropletsjs/renderer-solid does not support`,
-  fix: "install solid-js@^1.9.0, and vite-plugin-solid@^2.11.0 as a dev dependency",
+  fix: INSTALL_SOLID,
 } satisfies AnyMessage;
 
 export const RENDERERS_PAGES: ErrorPages = {
@@ -304,7 +330,19 @@ export const RENDERERS_PAGES: ErrorPages = {
     see: "/renderers/solid/",
   },
   "solid-plugin-not-installed": {
-    when: "vite dev, vite build or djs, when the Vite config calls solid() without plugin: false in a project on Solid 1.9 that lacks vite-plugin-solid.",
+    when: "vite dev, vite build or djs, when the Vite config calls solid() without plugin: false in a project that lacks the Vite plugin of its Solid: @solidjs/vite-plugin for Solid 2, vite-plugin-solid for Solid 1.9.",
+    see: "/renderers/solid/",
+  },
+  "solid-plugin-unsupported": {
+    when: "vite dev or vite build, when the project's @solidjs/vite-plugin is a version whose plugins the renderer does not know.",
+    see: "/renderers/solid/",
+  },
+  "solid-error-contained": {
+    when: "On a production server with Solid 2, when a component of the droplet throws or rejects inside its own <Errored> or <Loading>.",
+    see: "/renderers/solid/",
+  },
+  "solid-web-not-installed": {
+    when: "vite dev, vite build or djs, when the Vite config calls solid() in a project on Solid 2 that lacks @solidjs/web.",
     see: "/renderers/solid/",
   },
   "solid-version-unsupported": {

@@ -162,15 +162,27 @@ describe("encodePayload", () => {
     expect(() => encodePayload({ value: { a: [marked({ b: () => 1 })] }, what: "server data" })).toThrow(/a\[0\]\.b is a function/);
   });
 
-  it("refuses an envelope with promises in two parts, or of two renders", () => {
+  it("sends a promise two parts of one render hold once, and refuses promises of two renders", () => {
     const marked = markFulfilled({ promise: Promise.resolve(1), value: 1, id: `${KEY}:0` });
     const data = encodePayload({ value: { p: marked }, what: "server data" });
-    const form = encodePayload({ value: { p: marked }, what: "action result" });
+    const records = encodePayload({ value: [marked], what: "hydration records" });
     const mixed = expect.objectContaining({ code: "payload-promises-mixed" });
-    expect(() => wireEnvelope({ parts: { data, form } })).toThrow(mixed);
+    const id = `${KEY}:0`;
+    expect(wireEnvelope({ parts: { data, records } })).toEqual({
+      data: { p: { $$DROPLET_JS_PROMISE$$: id } },
+      records: [{ $$DROPLET_JS_PROMISE$$: id }],
+      transported: [
+        [["data", "p"], "Promise"],
+        [["records", 0], "Promise"],
+      ],
+      settled: { [id]: 1 },
+      render: "q2Vb0kRZ8mT1xYc3",
+    });
     const other = markFulfilled({ promise: Promise.resolve(2), value: 2, id: "djs-droplet:36a187:hello:otherRenderId000:1" });
     const both = encodePayload({ value: { p: marked, q: other }, what: "server data" });
     expect(() => wireEnvelope({ parts: { data: both } })).toThrow(mixed);
+    const others = encodePayload({ value: [other], what: "hydration records" });
+    expect(() => wireEnvelope({ parts: { data, records: others } })).toThrow(mixed);
     expect(wireEnvelope({ parts: { data } })).toMatchObject({ render: "q2Vb0kRZ8mT1xYc3" });
   });
 

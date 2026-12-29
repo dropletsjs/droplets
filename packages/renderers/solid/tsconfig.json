@@ -3,9 +3,11 @@
   "compilerOptions": {
     "types": ["node", "vite/client", "@dropletsjs/droplets/ambient"],
     "jsx": "preserve",
-    "jsxImportSource": "solid-js"
+    "jsxImportSource": "@solidjs/web"
   },
   // Each sits next to a +droplet.ts, which an include glob keeps in its place.
   "files": ["test/fixtures/app/src/droplets/docs/+droplet.tsx", "test/fixtures/app/src/droplets/hello/+droplet.tsx"],
-  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "test/**/*.tsx", "vitest.config.ts", "tsdown.config.ts"]
+  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "test/**/*.tsx", "vitest.config.ts", "tsdown.config.ts"],
+  // On its own types: tsconfig.solid-1.json.
+  "exclude": ["src/solid-1"]
 }

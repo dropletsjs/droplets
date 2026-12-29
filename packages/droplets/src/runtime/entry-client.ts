@@ -128,6 +128,8 @@ export type { DropletChildrenHost };
 export type DropletRenderInfo = {
   /** From `data-droplet-render`; absent for markup rendered without one. */
   renderId?: string | undefined;
+  /** What the renderer's `hydrate` needs from the server's render, when the payload carries it. */
+  records?: unknown;
   /** This droplet's server-rendered `[data-droplet-children]` markers, excluding those of nested droplets. */
   markers: () => Element[];
   /** For the renderer's error boundary, when the droplet mounts with `data` still to come. */
@@ -369,7 +371,16 @@ type RenderInput = {
 };
 type GiveUpInput = { contentRoot: HTMLElement; mod: DropletClientModule; run: number; mounted: () => Promise<unknown> };
 type BoundaryHandlerInput = GiveUpInput & { droplet: string };
-type ShowErrorInput = { droplet: string; contentRoot: HTMLElement; mod: DropletClientModule; error: unknown; reset: boolean; run: number };
+type ShowErrorInput = {
+  droplet: string;
+  contentRoot: HTMLElement;
+  mod: DropletClientModule;
+  error: unknown;
+  /** Of the server markup, when the error page hydrates it. */
+  records?: unknown;
+  reset: boolean;
+  run: number;
+};
 export type StartInput = { droplet: string; contentRoot: HTMLElement; run: number; cacheBust: boolean };
 type DiscardOrphanInput = { unmount: DropletClientModule["unmount"]; instance: unknown };
 type DestroyInstanceInput = { fallbackUnmount?: DropletClientModule["unmount"] };
@@ -1050,6 +1061,7 @@ export class DjsDropletElement extends HTMLElement {
       if (inline.found && !reset && contentRoot.childNodes.length > 0) {
         const payload = inlinePayload();
         if (payload.failed) return this.#showError({ droplet, contentRoot, mod, error: payload.error, reset: true, run });
+        const records = isObject(inline.data) ? inline.data["records"] : undefined;
         // What the server rendered with: hydration must see the same values.
         const data = await settle({ value: load(payload) });
         if (run !== this._run) return false;
@@ -1060,7 +1072,8 @@ export class DjsDropletElement extends HTMLElement {
         // through `fill` as it hydrates, in one task, so nothing paints between.
         this.#parkContainer();
         this.#hydrateAttempt = Date.now();
-        const instance = await render(contentRoot, data, this.#childrenHost(), { ...this.#renderInfo({ contentRoot, props }), ...form });
+        const info = { ...this.#renderInfo({ contentRoot, props }), records, ...form };
+        const instance = await render(contentRoot, data, this.#childrenHost(), info);
         // The run ended while the engine was still at it: nothing owns the handle.
         if (run !== this._run) return this.#discardOrphan({ unmount: mod.unmount, instance });
         this._instance = instance;
@@ -1173,7 +1186,7 @@ export class DjsDropletElement extends HTMLElement {
    * no error page in the browser, or when `handleError` throws. `reset`
    * clears what is there first; hydrating server markup keeps it.
    */
-  async #showError({ droplet, contentRoot, mod, error, reset, run }: ShowErrorInput): Promise<boolean> {
+  async #showError({ droplet, contentRoot, mod, error, reset, run, records }: ShowErrorInput): Promise<boolean> {
     if (reset || contentRoot.childNodes.length === 0) await this.#stylesheetReady();
     if (run !== this._run) return false;
     if (reset) {
@@ -1200,7 +1213,8 @@ export class DjsDropletElement extends HTMLElement {
     }
     try {
       this.#parkContainer();
-      const instance = (await mod.renderError?.(contentRoot, shown, this.#childrenHost(), this.#renderInfo({ contentRoot }))) ?? null;
+      const info = { ...this.#renderInfo({ contentRoot }), records };
+      const instance = (await mod.renderError?.(contentRoot, shown, this.#childrenHost(), info)) ?? null;
       if (run !== this._run) return this.#discardOrphan({ unmount: mod.unmount, instance });
       this._instance = instance;
       this.#unmount = this._instance ? (mod.unmount ?? null) : null;
@@ -1224,7 +1238,7 @@ export class DjsDropletElement extends HTMLElement {
     if (!inline.found || !isObject(inline.data) || !("error" in inline.data)) return false;
     const mod = await this._importModule({ droplet, cacheBust });
     if (!mod || run !== this._run) return false;
-    return this.#showError({ droplet, contentRoot, mod, error: inline.data["error"], reset: false, run });
+    return this.#showError({ droplet, contentRoot, mod, error: inline.data["error"], records: inline.data["records"], reset: false, run });
   }
 
   /**

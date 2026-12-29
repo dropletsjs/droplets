@@ -482,6 +482,26 @@ describe("<djs-droplet>", () => {
     expect(el.querySelector("[data-droplet-entry]")).toBe(target);
   });
 
+  it("hands the renderer the hydration records of the markup it hydrates, never to a mount", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    const fake = fakeModule();
+    const script = (envelope: object) => `<script type="application/text" data-droplet-payload="data">${encode(envelope)}</script>`;
+    const records = [["k", 1]];
+    mount(
+      `<djs-droplet data-droplet="hello">${script({ data: {}, records })}<div data-droplet-entry><p>ssr</p></div></djs-droplet>` +
+        `<djs-droplet data-droplet="hello">${script({ data: {}, records })}<div data-droplet-entry></div></djs-droplet>`,
+    );
+    mount(
+      `<djs-droplet data-droplet="hello" data-droplet-error>${script({ error: { message: "x" }, records })}` +
+        "<div data-droplet-entry><p>x</p></div></djs-droplet>",
+    );
+    await tick();
+    const given = (call: unknown[]) => (call[3] as { records?: unknown }).records;
+    const byMarkup = fake.default.mock.calls.map((call) => [call[0].innerHTML, given(call)]);
+    expect(Object.fromEntries(byMarkup)).toEqual({ "<p>ssr</p>": records, "": undefined });
+    expect(fake.renderError.mock.calls.map(given)).toEqual([records]);
+  });
+
   it("leaves a server-rendered error page alone when it does not hydrate", async () => {
     vi.stubGlobal("fetch", vi.fn());
     const importSpy = vi.fn();
