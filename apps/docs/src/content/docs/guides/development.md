@@ -128,7 +128,7 @@ but `"reload"`. A component's own styles follow its framework's HMR.
 | Preact | Prefresh | kept |
 | Vue | `@vitejs/plugin-vue` HMR. A template edit re-renders; a `<script>` edit reloads the component. | kept for a template edit; starts over for a script edit |
 | Svelte 5 | `@sveltejs/vite-plugin-svelte` HMR swaps the component in place | starts over |
-| Solid | solid-refresh swaps the component in place | starts over |
+| Solid | `@solidjs/vite-plugin` HMR (solid-refresh on Solid 1.9) swaps the component in place | starts over |
 | Lit, Hono JSX | No HMR of their own. The droplet remounts in place, as under `"remount"`. | starts over |
 | Handlebars | Not hydrated: the fragment is requested again and the markup swapped. Hydrated: the droplet remounts in place, as under `"remount"` | none to keep |
 | Script | The previous cleanup runs, then the new `default(data, el)` runs on the same `el` | yours |

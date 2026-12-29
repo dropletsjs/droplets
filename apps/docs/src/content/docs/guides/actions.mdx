@@ -332,16 +332,14 @@ useEnhanceDropletForm<DropletActions>(form, { action: "add" });
 ```
 
 ```tsx
-// Solid: a directive
+// Solid: a ref (on Solid 1.9, the directive use:enhanceDropletForm)
 import { actionUrl } from "$droplets/form";
 import { enhanceDropletForm } from "@dropletsjs/renderer-solid/form";
 import type { DropletActions } from "./$types";
 
-void enhanceDropletForm; // `use:` needs it in scope
-
 export default function Cart() {
   const add = actionUrl<DropletActions>("add");
-  return <form method="post" action={add} use:enhanceDropletForm={{ action: "add" }}>…</form>;
+  return <form method="post" action={add} ref={enhanceDropletForm<DropletActions>({ action: "add" })}>…</form>;
 }
 ```
 

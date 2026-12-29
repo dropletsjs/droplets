@@ -3,7 +3,7 @@
 ## Rules
 
 - A renderer is a function returning a `DropletRenderer`: `name`, `extensions`, `server`, `client`, and `packages`, `componentTypes`, `plugins`, `clientDev`, `clientSetup`, `readFlags`, `suffixes` as it needs them.
-- The server module's `render` takes `{ data, form? }` or `{ error }` and returns a string or `{ html, head? }`; the client module exports `mount`, `hydrate` and `unmount`.
+- The server module's `render` takes `{ data, form? }` or `{ error }` and returns a string or `{ html, head?, records? }`; the client module exports `mount`, `hydrate` and `unmount`.
   Checked by: `test/conformance.test.ts` in each renderer.
 - Every component renders the children marker `<div data-droplet-children style="display: contents">` and reports it with the host's `fill` and `empty`, while the marker is in the DOM.
   Checked by: `test/conformance.test.ts` in each renderer.

@@ -43,7 +43,7 @@ like for like.
 | [Vue](/renderers/vue/) | `+droplet.vue` | yes | all four | 30 kB | wrapped in `<Suspense>`: `await props.data` works |
 | [React](/renderers/react/) | `+droplet.tsx`, `.jsx` | yes | all four | 70 kB | React 19; Fast Refresh on any host page |
 | [Preact](/renderers/preact/) | `+droplet.tsx`, `.jsx` | yes | all four | 8 kB | `data` is always the value; no React alias |
-| [Solid](/renderers/solid/) | `+droplet.tsx`, `.jsx` | yes | all four | 9 kB | hydration keyed per render |
+| [Solid](/renderers/solid/) | `+droplet.tsx`, `.jsx` | yes | all four | 22 kB | Solid 2; the server waits for async memos |
 | [Hono JSX](/renderers/hono-jsx/) | `+droplet.tsx`, `.jsx` | yes | all four | 9 kB | `hono/jsx`; hydration renders again |
 | [Handlebars](/renderers/handlebars/) | `+droplet.hbs` | yes | all four | 0 with `hydrate = false`, 7 kB with `true` | no behavior in the browser; flags in a comment |
 | [Lit](/renderers/lit/) | `+droplet.lit.ts`, `.lit.js` | yes (Lit Labs) | all four | 11 kB | declarative shadow DOM; styles live in the shadow root |
@@ -58,10 +58,12 @@ like for like.
   server anyway.
 - **Client JS**, rounded: the gzipped JavaScript a page loads for that
   renderer's counter in a build of apps/demo, the droplet's bundle and every
-  chunk it imports, the framework included. Every page also loads the
-  droplets runtime once, from `/index.js`, whatever the frameworks, and a
-  second droplet in the same framework shares the framework's chunk. Measure
-  your own with `vite build`: the sizes move with each framework release.
+  chunk it imports, the framework included. Solid's is that of the same
+  counter written for Solid 2: the demo's, still on Solid 1.9, loads 9 kB.
+  Every page also loads the droplets runtime once, from `/index.js`, whatever
+  the frameworks, and a second droplet in the same framework shares the
+  framework's chunk. Measure your own with `vite build`: the sizes move with
+  each framework release.
 - **`.tsx` and `.jsx`** belong to four renderers; see
   [Which renderer a `.tsx` file belongs to](#which-renderer-a-tsx-file-belongs-to).
 
@@ -91,7 +93,8 @@ plugin where there is one. Two options change that:
 
 - `vitePlugin: { … }` forwards options to that plugin: `svelte()` to
   `@sveltejs/vite-plugin-svelte`, `vue()` to `@vitejs/plugin-vue`, `react()`
-  to `@vitejs/plugin-react`, `solid()` to `vite-plugin-solid`;
+  to `@vitejs/plugin-react`, `solid()` to `@solidjs/vite-plugin`
+  (`vite-plugin-solid` on Solid 1.9);
 - `plugin: false` leaves the compiling to you, on those four and on
   `preact()` and `honoJsx()`, which compile their JSX themselves. Each page
   says what your own setup then needs.
@@ -119,7 +122,7 @@ src/
     svelte/Card.svelte            Svelte's own
     react/Card.tsx                React's own
     preact/Card.tsx               Preact's own: /** @jsxImportSource preact */
-    solid/Card.tsx                Solid's own: /** @jsxImportSource solid-js */
+    solid/Card.tsx                Solid's own: /** @jsxImportSource @solidjs/web */
     hono/Card.tsx                 Hono's own: /** @jsxImportSource hono/jsx */
 ```
 
@@ -132,8 +135,8 @@ src/
   and a `@jsxImportSource` comment types one file for its framework.
 - **No crossing.** A droplet that reaches another framework's modules fails:
   its files (`.svelte`, `.svelte.ts`, `.vue`, …) or its packages (`svelte`,
-  `vue`, `react`, `preact`, `solid-js`, `hono/jsx`, `lit`, …). `vite build`
-  walks every droplet's module graph; `vite dev` checks each import as it
+  `vue`, `react`, `preact`, `solid-js`, `@solidjs/web`, `hono/jsx`,
+  `lit`, …). `vite build` walks every droplet's module graph; `vite dev` checks each import as it
   resolves. The same check keeps CSS out of `+droplet.ts` and
   `+droplet.server.ts`: styles belong to the component. The error names the
   chain:
@@ -162,7 +165,7 @@ subpath included) or by a `/** @jsxImportSource <package> */` comment:
 | --- | --- |
 | React | `react`, `react-dom`, `@dropletsjs/renderer-react` |
 | Preact | `preact`, `preact-render-to-string`, `@dropletsjs/renderer-preact` |
-| Solid | `solid-js`, `@dropletsjs/renderer-solid` |
+| Solid | `solid-js`, `@solidjs/web`, `@dropletsjs/renderer-solid` |
 | Hono JSX | `hono/jsx`, `@dropletsjs/renderer-hono-jsx` |
 
 `djs add` writes the comment at the top of every component it creates. Hono
@@ -205,6 +208,14 @@ setup (`clientSetup`), the package `./$types` takes `DropletProps` and
 `DropletErrorProps` from (`componentTypes`), and an optional `clientDev` module for `vite dev` alone. Its
 `update(instance, props)` gives a live instance a load edit's new data
 without a remount; a production build leaves the module out.
+
+A framework whose hydration needs more than the markup and the props returns
+it from `render` as `records`, next to `html`: `{ html, records }`. It may be
+anything [data can be](/guides/writing-droplets/#what-data-can-be); it travels
+in the droplet's payload, stored renders and error pages included, and
+`hydrate` gets it back as `context.records`. `mount` never gets it, a droplet
+that does not hydrate drops it, and a value the payload refuses fails the
+render. Solid 2 uses it for what its async memos resolved to on the server.
 
 For mixed projects, a renderer declares `packages` (its framework's packages
 and its own, which mark modules as its own; a subpath such as `hono/jsx`

@@ -589,8 +589,8 @@ passes [`rendererConformance()`](#dropletsjsdropletstesting).
 | `suffixes?` | Other files of the engine (`.svelte.ts`). |
 | `componentTypes?` | The module whose `DropletProps` and `DropletErrorProps` a droplet's `./$types` uses. |
 | `plugins?` | Vite plugins, or `(scope: RendererScope) => PluginOption[]`; `scope.include` matches the modules tagged `?droplets-renderer=<name>` when another renderer shares an extension. |
-| `server` | Absolute path of a `RendererServerModule`: `render(module, props, context) => string \| { html, head? }`. |
-| `client` | Absolute path of a `RendererClientModule`: `mount`, `hydrate`, `unmount`. |
+| `server` | Absolute path of a `RendererServerModule`: `render(module, props, context) => string \| { html, head?, records? }`; it may return a promise. `records` is data `hydrate` needs from this render, sent in the payload. |
+| `client` | Absolute path of a `RendererClientModule`: `mount`, `hydrate`, `unmount`. `hydrate` gets the server's `records` as `context.records`. |
 | `clientSetup?` | Absolute path of a module imported for its side effects before anything renders. |
 | `clientDev?` | Absolute path of a `RendererClientDevModule`: `update(instance, props)`, new props for a live instance. Under `vite dev` and in non-production builds only. |
 | `readFlags?` | `(input: ReadFlagsInput) => Partial<RenderFlags>`: flags from the component's source; without it, its top-level `export const`s. |
@@ -605,7 +605,7 @@ passes [`rendererConformance()`](#dropletsjsdropletstesting).
 
 Types: `RendererServerModule`, `ServerRenderContext` (`droplet`, `kind`,
 `renderId`, `actionUrl`), `ServerRenderOutput`, `RendererClientModule`,
-`ClientRenderContext` (adds `children`, `rendering?`, `markers()`, `error?`),
+`ClientRenderContext` (adds `children`, `rendering?`, `markers()`, `records?`, `error?`),
 `RendererClientDevModule`, `RendererScope`, `ActionUrl`, `RenderFlags`,
 `HydrateMode`, `ComponentKind`, `ComponentModule`, `RenderProps`
 (`{ data, form? }` or `{ error }`), `ReadFlagsInput`.
@@ -767,7 +767,7 @@ Its `./server` and `./client` exports are the modules core imports by path.
 | `@dropletsjs/renderer-vue` | `vue({ plugin?, vitePlugin? })` | `.vue` | `DropletProps<Data, Form>`, `DropletErrorProps`; `./children`: `DropletChildren`; `./form`: `useEnhanceDropletForm(formRef, options?)` |
 | `@dropletsjs/renderer-react` | `react({ plugin?, vitePlugin? })` | `.tsx`, `.jsx` | `DropletProps<Data, Form>`, `DropletErrorProps`; `./form`: `useEnhanceDropletForm(formRef, options?)` |
 | `@dropletsjs/renderer-preact` | `preact({ plugin? })` | `.tsx`, `.jsx` | `DropletProps<Data, Form>`, `DropletErrorProps`; `./form`: `useEnhanceDropletForm(formRef, options?)` |
-| `@dropletsjs/renderer-solid` | `solid({ plugin?, vitePlugin? })` | `.tsx`, `.jsx` | `DropletProps<Data, Form>`, `DropletErrorProps`; `./form`: `enhanceDropletForm`, a directive (`use:enhanceDropletForm={options}`) |
+| `@dropletsjs/renderer-solid` | `solid({ plugin?, vitePlugin? })` | `.tsx`, `.jsx` | `DropletProps<Data, Form>`, `DropletErrorProps`; `./form`: `enhanceDropletForm`, a ref (`ref={enhanceDropletForm(options)}`, or `(() => options)`); on Solid 1.9 a directive (`use:enhanceDropletForm={options}`) |
 | `@dropletsjs/renderer-hono-jsx` | `honoJsx({ plugin? })` | `.tsx`, `.jsx` | `DropletProps<Data, Form>`, `DropletErrorProps`; `./form`: `useEnhanceDropletForm(formRef, options?)` |
 | `@dropletsjs/renderer-handlebars` | `handlebars({ partials?, helpers?, compile? })` | `.hbs` | `DropletContext<Data, Form>`, `DropletErrorContext`, `HandlebarsHelpers`; the `{{action "name"}}` and `{{children}}` helpers; `data-droplet-enhance` on a form enhances it |
 | `@dropletsjs/renderer-lit` | `lit({ prefix? })` | `.lit.ts`, `.lit.js` | `DropletProps<Data, Form>`, `DropletErrorProps`; `./element`: `DropletElement`, `DropletErrorElement`; `./form`: `enhance(options?)`, an element directive |
@@ -776,7 +776,7 @@ Its `./server` and `./client` exports are the modules core imports by path.
 | Option | Renderers | Default | What it does |
 | --- | --- | --- | --- |
 | `plugin` | all but Handlebars and Lit | `true` | `false` leaves adding the framework's Vite plugin (or JSX compile) to you. |
-| `vitePlugin` | Svelte, Vue, React, Solid | `{}` | Options for `@sveltejs/vite-plugin-svelte`, `@vitejs/plugin-vue`, `@vitejs/plugin-react` or `vite-plugin-solid`. |
+| `vitePlugin` | Svelte, Vue, React, Solid | `{}` | Options for `@sveltejs/vite-plugin-svelte`, `@vitejs/plugin-vue`, `@vitejs/plugin-react` or `@solidjs/vite-plugin` (`vite-plugin-solid` on Solid 1.9). |
 | `partials` | Handlebars | `"src/partials"` | The partials folder, relative to the root; `false` for none. |
 | `helpers` | Handlebars | `src/handlebars.ts` (or `.js`) when it exists | The module whose exported functions are helpers; `false` for none. |
 | `compile` | Handlebars | none | Options for `Handlebars.precompile`. |
