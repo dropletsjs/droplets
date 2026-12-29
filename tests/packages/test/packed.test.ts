@@ -10,6 +10,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } f
 import { tmpdir } from "node:os";
 import { join, posix, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
 import { parseAst } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isServerPath, type GraphCheckOptions } from "@dropletsjs/shared/tsdown";
@@ -40,6 +41,7 @@ type PackageJson = {
   exports?: Record<string, string | Record<string, string>>;
   dependencies?: Record<string, string>;
   peerDependencies?: Record<string, string>;
+  peerDependenciesMeta?: Record<string, { optional?: boolean }>;
 };
 
 const walk = (dir: string): string[] =>
@@ -188,6 +190,24 @@ describe.each(PACKAGES)("%s, packed", (path) => {
         expect(allowed.has(name(specifier)), `${file} imports ${specifier}`).toBe(true);
       }
     }
+  });
+
+  it.runIf(path === "renderers/solid")("needs no optional peer, in its code or its types", () => {
+    const optional = Object.keys(pkg.peerDependenciesMeta ?? {}).filter((name) => pkg.peerDependenciesMeta?.[name]?.optional);
+    expect(optional).toContain("vite-plugin-solid");
+    for (const peer of optional) expect(pkg.peerDependencies, peer).toHaveProperty(peer);
+    const imported = files.filter((file) => file.endsWith(".js")).flatMap((file) => importsOf(readFileSync(at(file), "utf8")));
+    expect(imported.filter((specifier) => optional.includes(specifier))).toEqual([]);
+    // Unpacked alone, nothing it names resolves: an optional peer must not be among what TypeScript misses.
+    const program = ts.createProgram(files.filter((file) => file.endsWith(".d.ts")).map(at), {
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      noEmit: true,
+      types: [],
+    });
+    const missing = program.getSemanticDiagnostics().map((diagnostic) => ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
+    expect(missing.some((message) => message.includes("'solid-js'"))).toBe(true);
+    expect(missing.filter((message) => optional.some((peer) => message.includes(`'${peer}'`)))).toEqual([]);
   });
 
   it("leaves import.meta.env.DEV and import.meta.hot to the consumer's Vite", () => {

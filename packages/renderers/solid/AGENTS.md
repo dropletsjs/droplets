@@ -7,6 +7,10 @@ Shared renderer rules: `../AGENTS.md`.
 - Code bound to Solid 1.x lives in `src/solid-1/`; what is the same for every version (`client-setup.ts`, `form.ts`, `index.ts`) stays in `src/`.
 - The renderer passes `rendererConformance()` of `@dropletsjs/droplets/testing` on its built bundles.
   Checked by: `test/conformance.test.ts`.
+- The Solid version and its compile plugin are the project's, looked up from Vite's root (`src/solid-version.ts`), never what is installed next to the renderer; a missing or unsupported one is a `droplets:` error that names what to install.
+  Checked by: `test/solid-version.test.ts`, `test/index.test.ts` ("refuses the Solid of Vite's root, whatever the working directory has").
+- `vite-plugin-solid` is an optional peer: no file of `dist/` imports it by name, and the types hold without it.
+  Checked by: `tests/packages/test/packed.test.ts` ("needs no optional peer, in its code or its types").
 - `vite-plugin-solid` always runs with `ssr: true`: SSR output where the consumer is the server, hydratable DOM output in the browser.
   Checked by: `test/index.test.ts`.
 - Hydration keys start with core's `renderId`, on the server and in the browser, so droplets on one page never share keys.
@@ -18,7 +22,7 @@ Shared renderer rules: `../AGENTS.md`.
   Checked by: `test/solid-1/client.test.ts`.
 - `solid-1/client-dev.ts` is the renderer's `clientDev`, imported only under `vite dev`; a production build holds none of it.
   Checked by: `tests/dev-mixed/test/production.test.ts`.
-- The client entries (`client-setup`, `form`, `solid-1/client`, `solid-1/client-dev`) never reach `index`, `solid-1/server` or a Node built-in.
+- The client entries (`client-setup`, `form`, `solid-1/client`, `solid-1/client-dev`) never reach `index`, `solid-version`, `solid-1/server` or a Node built-in.
   Checked by: `graphCheck()` in `tsdown.config.ts`, `tests/packages/test/packed.test.ts`.
 - Every module core finds by path (`dist/client-setup.js`, `dist/solid-1/server.js`, `client.js`, `client-dev.js`) is a tsdown entry.
   Checked by: `test/index.test.ts`, `tests/packages/test/packed.test.ts`.
