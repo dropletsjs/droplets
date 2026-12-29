@@ -200,4 +200,5 @@ production ones; the factory and server tests run under Node. Every module core 
 - Build script runs tsdown, then the tests. `package.json:50`
 - graphCheck: client entries `client-setup`, `form`, and `client` and `client-dev` of each runtime; server entries `index`, `solid-version` and `server` of each runtime. `tsdown.config.ts:19`, `tsdown.config.ts:20`
 - Client unit tests alias `solid-js` and `@solidjs/web` to their development browser builds. `vitest.config.ts:14`, `vitest.config.ts:59`
+- The `production` vitest project runs `test/solid-2/server-production.test.tsx` on Solid's production server builds; elsewhere under Node vitest finds the development ones. `vitest.config.ts:17`, `vitest.config.ts:37`
 - Conformance runs `rendererConformance()` on the built bundles under happy-dom. `test/conformance.test.ts:9`, `vitest.config.ts:67`
