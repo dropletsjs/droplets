@@ -24,7 +24,8 @@
   "dependencies": {
     "@dropletsjs/droplets": "^1.0.5",
     "@dropletsjs/renderer-solid": "^1.0.5",
-    "solid-js": "^1.9.18",
+    "@solidjs/web": "^2.0.6",
+    "solid-js": "^2.0.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -33,12 +34,12 @@
     "@dropletsjs/adapter-deno": "^1.0.5",
     "@dropletsjs/adapter-node": "^1.0.5",
     "@dropletsjs/devtools": "^1.0.5",
+    "@solidjs/vite-plugin": "^3.0.1",
     "@tailwindcss/vite": "^4.3.4",
     "@types/node": "^24.19.5",
     "tailwindcss": "^4.3.4",
     "typescript": "^6.0.3",
     "vite": "^8.3.5",
-    "vite-plugin-solid": "^2.11.17",
     "wrangler": "^4.157.0"
   }
 }

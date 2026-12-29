@@ -19,7 +19,7 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["node", "vite/client", "@dropletsjs/droplets/ambient"],
     "jsx": "react-jsx",
-    "jsxImportSource": "solid-js"
+    "jsxImportSource": "@solidjs/web"
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "droplets.config.ts", "vite.config.ts"]
 }

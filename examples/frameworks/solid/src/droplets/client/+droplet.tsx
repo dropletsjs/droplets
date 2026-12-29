@@ -1,4 +1,4 @@
-/** @jsxImportSource solid-js */
+/** @jsxImportSource @solidjs/web */
 import { Card } from "../../lib/Card.tsx";
 import type { DropletProps } from "./$types";
 

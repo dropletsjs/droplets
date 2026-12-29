@@ -1,4 +1,4 @@
-/** @jsxImportSource solid-js */
+/** @jsxImportSource @solidjs/web */
 // `error` is what handleError in +droplet.server.ts returns.
 import type { DropletErrorProps } from "./$types";
 
