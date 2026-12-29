@@ -647,6 +647,9 @@ importers:
       '@dropletsjs/renderer-solid':
         specifier: ^1.0.5
         version: link:../../packages/renderers/solid
+      '@solidjs/web':
+        specifier: ^2.0.6
+        version: 2.0.6(solid-js@2.0.6)
       better-sqlite3:
         specifier: ^13.0.3
         version: 13.2.0
@@ -666,8 +669,8 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
       solid-js:
-        specifier: ^1.9.18
-        version: 1.9.20
+        specifier: ^2.0.6
+        version: 2.0.6
       svelte:
         specifier: ^5.57.3
         version: 5.63.0
@@ -693,6 +696,9 @@ importers:
       '@dropletsjs/renderer-vue':
         specifier: ^1.0.5
         version: link:../../packages/renderers/vue
+      '@solidjs/vite-plugin':
+        specifier: ^3.0.1
+        version: 3.0.1(@babel/core@7.29.16)(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@types/better-sqlite3':
         specifier: ^9.6.0
         version: 9.6.0
@@ -714,9 +720,6 @@ importers:
       vite:
         specifier: ^8.3.5
         version: 8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
-      vite-plugin-solid:
-        specifier: ^2.11.17
-        version: 2.11.17(solid-js@1.9.20)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       vitest:
         specifier: ^5.1.0
         version: 5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -738,6 +741,9 @@ importers:
       '@dropletsjs/renderer-solid':
         specifier: ^1.0.5
         version: link:../../packages/renderers/solid
+      '@solidjs/web':
+        specifier: ^2.0.6
+        version: 2.0.6(solid-js@2.0.6)
       better-sqlite3:
         specifier: ^13.0.3
         version: 13.2.0
@@ -754,8 +760,8 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
       solid-js:
-        specifier: ^1.9.18
-        version: 1.9.20
+        specifier: ^2.0.6
+        version: 2.0.6
       svelte:
         specifier: ^5.57.3
         version: 5.63.0
@@ -781,6 +787,9 @@ importers:
       '@dropletsjs/renderer-vue':
         specifier: ^1.0.5
         version: link:../../packages/renderers/vue
+      '@solidjs/vite-plugin':
+        specifier: ^3.0.1
+        version: 3.0.1(@babel/core@7.29.16)(@solidjs/web@2.0.6(solid-js@2.0.6))(solid-js@2.0.6)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       '@types/better-sqlite3':
         specifier: ^9.6.0
         version: 9.6.0
@@ -802,9 +811,6 @@ importers:
       vite:
         specifier: ^8.3.5
         version: 8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
-      vite-plugin-solid:
-        specifier: ^2.11.17
-        version: 2.11.17(solid-js@1.9.20)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
       vitest:
         specifier: ^5.1.0
         version: 5.1.2(@types/node@24.19.5)(happy-dom@21.0.4)(vite@8.4.5(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))

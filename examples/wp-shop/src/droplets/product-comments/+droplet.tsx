@@ -1,5 +1,5 @@
-/** @jsxImportSource solid-js */
-import { createEffect, createResource, createSignal, For, on, onMount, Show } from "solid-js";
+/** @jsxImportSource @solidjs/web */
+import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import { actionUrl } from "$droplets/form";
 import { enhanceDropletForm } from "@dropletsjs/renderer-solid/form";
 import { listComments, readData } from "../../lib/api.ts";
@@ -8,9 +8,6 @@ import { COMMENT_PAGE_SIZES } from "../../lib/schemas.ts";
 import type { Comment, CommentOrder } from "../../lib/types.ts";
 import type { DropletActions, DropletProps } from "./$types";
 import "./comments.css";
-
-// `use:` needs the directive in scope, not only in a type.
-void enhanceDropletForm;
 
 // WordPress's comments on the product post. Server-rendered, often
 // prerendered (full oldest-first pages), hydrated
@@ -23,54 +20,60 @@ export const hydrate = "visible";
 export const prerender = true;
 
 type Page = { productId: string; order: CommentOrder; page: number; showing: number; comments: Comment[] };
+type Query = { order: CommentOrder; showing: number };
 type FormResult = { posted?: boolean; held?: boolean; errors?: { author?: string; body?: string } } | undefined;
 
 export default function ProductComments(props: DropletProps) {
   // At the component's root: it runs as the droplet renders, so
   // `actionUrl()` knows the render (Comments may show later, once the data is in).
   const post = actionUrl<DropletActions>("post");
-  const data = props.data;
-  const page = data instanceof Promise ? createResource(() => data)[0] : () => data;
-  return <Show when={page()}>{(first) => <Comments first={first()} form={props.form as FormResult} post={post} />}</Show>;
+  // A value when hydrating, a promise when mounted from scratch: a memo awaits either.
+  const first = createMemo(() => props.data);
+  return <Comments first={first()} form={props.form as FormResult} post={post} />;
 }
 
 function Comments(props: { first: Page; form: FormResult; post: string }) {
-  const post = props.post;
-  const [order, setOrder] = createSignal(props.first.order);
-  const [showing, setShowing] = createSignal(props.first.showing);
-  const [list, setList] = createSignal(props.first.comments);
-  const [loaded, setLoaded] = createSignal(props.first.page);
+  // Each starts from the first page, and is written from then on.
+  const [order, setOrder] = createSignal(() => props.first.order);
+  const [showing, setShowing] = createSignal(() => props.first.showing);
+  const [list, setList] = createSignal(() => props.first.comments);
+  const [loaded, setLoaded] = createSignal(() => props.first.page);
   const [total, setTotal] = createSignal<number | null>(null);
   const [mounted, setMounted] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
-  const productId = props.first.productId;
 
-  const refreshTotal = async () => {
-    const meta = await listComments(productId, order(), 1, showing());
+  const query = (): Query => ({ order: order(), showing: showing() });
+
+  const refreshTotal = async ({ order, showing }: Query) => {
+    const meta = await listComments(props.first.productId, order, 1, showing);
     setTotal(meta.total);
   };
 
-  /** Page `n` of the current order and size, through the droplet's own GET `_data`. */
-  const fetchPage = (n: number) => readData<Page>("product-comments", { productId, order: order(), page: n, showing: showing() });
+  /** Page `n` of an order and size, through the droplet's own GET `_data`. */
+  const fetchPage = (n: number, { order, showing }: Query) =>
+    readData<Page>("product-comments", { productId: props.first.productId, order, page: n, showing });
 
   const loadMore = async () => {
     setBusy(true);
     try {
-      const next = await fetchPage(loaded() + 1);
-      const seen = new Set(list().map((c) => c.id));
-      setList([...list(), ...next.comments.filter((c) => !seen.has(c.id))]);
+      const next = await fetchPage(loaded() + 1, query());
+      setList((shown) => {
+        const seen = new Set(shown.map((c) => c.id));
+        return [...shown, ...next.comments.filter((c) => !seen.has(c.id))];
+      });
       setLoaded(next.page);
     } finally {
       setBusy(false);
     }
   };
 
-  const restart = async (nextOrder: CommentOrder, nextShowing: number) => {
-    setOrder(nextOrder);
-    setShowing(nextShowing);
+  const restart = async (next: Query) => {
+    setOrder(next.order);
+    setShowing(next.showing);
     setBusy(true);
     try {
-      const [first] = await Promise.all([fetchPage(1), refreshTotal()]);
+      // `next`, not `query()`: a signal reads its old value until Solid applies the update.
+      const [first] = await Promise.all([fetchPage(1, next), refreshTotal(next)]);
       setList(first.comments);
       setLoaded(1);
     } finally {
@@ -78,17 +81,17 @@ function Comments(props: { first: Page; form: FormResult; post: string }) {
     }
   };
 
-  onMount(() => {
+  onSettled(() => {
     setMounted(true);
-    void refreshTotal().catch(() => {});
+    void refreshTotal(query()).catch(() => {});
   });
   // After a post (the enhanced form renders the droplet again with `form`): the new total.
   createEffect(
-    on(
-      () => props.form?.posted,
-      (posted) => posted && void refreshTotal().catch(() => {}),
-      { defer: true },
-    ),
+    () => props.form?.posted,
+    (posted) => {
+      if (posted) void refreshTotal(query()).catch(() => {});
+    },
+    { defer: true },
   );
 
   // Pages 1 to loaded() are behind or on screen; anything past them is more.
@@ -104,11 +107,11 @@ function Comments(props: { first: Page; form: FormResult; post: string }) {
   const switchOrder = (event: MouseEvent, next: CommentOrder) => {
     if (!mounted()) return;
     event.preventDefault();
-    if (next !== order()) void restart(next, showing());
+    if (next !== order()) void restart({ order: next, showing: showing() });
   };
 
   return (
-    <section class="comments" id="comments" aria-busy={busy()}>
+    <section class="comments" id="comments" aria-busy={busy() ? "true" : "false"}>
       <header>
         <h2>
           Comments{" "}
@@ -136,7 +139,11 @@ function Comments(props: { first: Page; form: FormResult; post: string }) {
           <input type="hidden" name="order" value={order()} />
           <label>
             Showing
-            <select class="field" name="showing" onChange={(e) => mounted() && void restart(order(), Number(e.currentTarget.value))}>
+            <select
+              class="field"
+              name="showing"
+              onChange={(e) => mounted() && void restart({ order: order(), showing: Number(e.currentTarget.value) })}
+            >
               <For each={COMMENT_PAGE_SIZES}>
                 {(size) => (
                   <option value={size} selected={size === showing()}>
@@ -193,7 +200,7 @@ function Comments(props: { first: Page; form: FormResult; post: string }) {
         </Show>
       </Show>
 
-      <form method="post" action={post} class="post" use:enhanceDropletForm={{ action: "post" }}>
+      <form method="post" action={props.post} class="post" ref={enhanceDropletForm<DropletActions>({ action: "post" })}>
         <h3>Add a comment</h3>
         <Show when={props.form?.posted}>
           <p class="notice ok" role="status">
