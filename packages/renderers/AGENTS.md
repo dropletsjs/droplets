@@ -23,6 +23,8 @@
   Checked by: `svelte/test/conformance.test.ts`, `svelte/test/conformance-sync.test.ts`.
 - Preact's Prefresh compiles in the renderer's own transform, never through `@prefresh/vite` or the shared `oxc` options.
   Checked by: `preact/test/plugin.test.ts`, `tests/dev-mixed/test/dev.test.ts`.
+- `vite dev` starts and updates a droplet with the renderer installed, a real directory in `node_modules`, where Vite discovers none of its imports: what its browser modules need pre-bundled is in `optimizeDeps.include`, under `serve` alone and with `plugin: false` too.
+  Checked by: `tests/dev-mixed/test/dev-installed.test.ts`, the renderers' `test/index.test.ts`.
 - `.svelte` files ship as source, copied as is, and the consumer's vite-plugin-svelte compiles them.
   Checked by: `tests/packages/test/packed.test.ts`.
 - Each `tsdown.config.ts` runs `graphCheck({ client, server })`, and its lists name every client entry and every server module.

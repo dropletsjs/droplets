@@ -114,16 +114,17 @@ Vite).
 
 ## Facts
 
-- `preact()` name is `"preact"`. `src/index.ts:72`
-- `preact()` extensions are `[".tsx", ".jsx"]`. `src/index.ts:73`
-- `preact()` packages are `preact`, `preact-render-to-string` and `@dropletsjs/renderer-preact`: another renderer's droplet that imports one fails the build. `src/index.ts:74`, `../../droplets/src/vite/renderer-graphs.ts:77`
-- `preact()` sets no `suffixes` and no `clientSetup`. `src/index.ts:71`
-- `preact()` componentTypes is `@dropletsjs/renderer-preact`: `./$types` takes `DropletProps` and `DropletErrorProps` from it. `src/index.ts:75`, `../../droplets/src/vite/sync-types.ts:47`
-- `preact()` server, client and clientDev are `dist/server.js`, `dist/client.js`, `dist/client-dev.js` under the package root. `src/index.ts:78`
-- `preact()` has no `readFlags`: core reads the named exports with `readExportedFlags`. `../../droplets/src/core/discover.ts:155`, `test/index.test.ts:31`
-- `preact()` plugins are a function of core's scope: one `droplets:preact` with `scope.include`; `plugin: false` leaves `plugins` unset. `src/index.ts:77`
-- `DropletProps` has `data` (always the value), `form?` and `children?`. `src/index.ts:48`
-- `DropletErrorProps` has `error` and `children?`. `src/index.ts:56`
+- `preact()` name is `"preact"`. `src/index.ts:89`
+- `preact()` extensions are `[".tsx", ".jsx"]`. `src/index.ts:90`
+- `preact()` packages are `preact`, `preact-render-to-string` and `@dropletsjs/renderer-preact`: another renderer's droplet that imports one fails the build. `src/index.ts:91`, `../../droplets/src/vite/renderer-graphs.ts:77`
+- `preact()` sets no `suffixes` and no `clientSetup`. `src/index.ts:88`
+- `preact()` componentTypes is `@dropletsjs/renderer-preact`: `./$types` takes `DropletProps` and `DropletErrorProps` from it. `src/index.ts:92`, `../../droplets/src/vite/sync-types.ts:47`
+- `preact()` server, client and clientDev are `dist/server.js`, `dist/client.js`, `dist/client-dev.js` under the package root. `src/index.ts:95`
+- `preact()` has no `readFlags`: core reads the named exports with `readExportedFlags`. `../../droplets/src/core/discover.ts:155`, `test/index.test.ts:42`
+- `preact()` plugins are a function of core's scope: `droplets:preact-dependencies`, then `droplets:preact` with `scope.include`; `plugin: false` leaves only the first. `src/index.ts:94`
+- `droplets:preact-dependencies` adds `preact` and `preact/hooks` to `optimizeDeps.include` under `serve`: Vite discovers no dependency from a module in `node_modules`, where a project has this package. `src/index.ts:82`
+- `DropletProps` has `data` (always the value), `form?` and `children?`. `src/index.ts:49`
+- `DropletErrorProps` has `error` and `children?`. `src/index.ts:57`
 - `droplets:preact` runs `enforce: "pre"`, in every environment and in builds. `src/plugin.ts:95`
 - `droplets:preact` compiles `.tsx` / `.jsx` outside `node_modules` with oxc, `jsx: { runtime: "automatic", importSource: "preact" }`. `src/plugin.ts:84`, `src/plugin.ts:108`
 - `droplets:preact` with `include` compiles only the ids it matches (core's `?droplets-renderer=preact` mark). `src/plugin.ts:109`

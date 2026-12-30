@@ -130,14 +130,15 @@ through `mount`).
 
 ## Facts
 
-- `honoJsx()` returns the renderer named `hono-jsx`, claiming `.tsx` and `.jsx`. `src/index.ts:72`, `src/index.ts:73`
-- `honoJsx()` packages are `hono/jsx` and `@dropletsjs/renderer-hono-jsx`, not `hono`: importing `hono` does not make a file Hono JSX's. `src/index.ts:75`, `../../droplets/src/renderer.ts:729`
-- `honoJsx()` componentTypes is `@dropletsjs/renderer-hono-jsx`: `./$types` takes `DropletProps` and `DropletErrorProps` from this package. `src/index.ts:76`, `../../droplets/src/vite/sync-types.ts:47`
-- `honoJsx({ plugin: false })` adds no Vite plugin. `src/index.ts:78`
-- `honoJsx()` passes core's scope filter to its plugin as `include` (another renderer shares `.tsx`). `src/index.ts:78`
-- `honoJsx()` server, client and clientDev are `dist/server.js`, `dist/client.js` and `dist/client-dev.js`, found by path; no clientSetup. `src/index.ts:79`, `src/index.ts:81`
-- `honoJsx()` has no `readFlags`: core's default reader takes flags from the component's literal named exports. `../../droplets/src/core/discover.ts:155`, `test/index.test.ts:29`
-- `DropletProps` data is `Data | Promise<Data>`; children is a Hono `Child`. `src/index.ts:48`, `src/index.ts:51`
+- `honoJsx()` returns the renderer named `hono-jsx`, claiming `.tsx` and `.jsx`. `src/index.ts:99`, `src/index.ts:100`
+- `honoJsx()` packages are `hono/jsx` and `@dropletsjs/renderer-hono-jsx`, not `hono`: importing `hono` does not make a file Hono JSX's. `src/index.ts:102`, `../../droplets/src/renderer.ts:729`
+- `honoJsx()` componentTypes is `@dropletsjs/renderer-hono-jsx`: `./$types` takes `DropletProps` and `DropletErrorProps` from this package. `src/index.ts:103`, `../../droplets/src/vite/sync-types.ts:47`
+- `honoJsx()` plugins are `droplets:hono-jsx-dependencies`, then `droplets:hono-jsx`; `plugin: false` leaves only the first. `src/index.ts:105`
+- `droplets:hono-jsx-dependencies` adds `hono/jsx/dom`, its `client`, `jsx-runtime` and `jsx-dev-runtime`, and this package's `form` to `optimizeDeps.include` under `serve`: Vite discovers no dependency from a module in `node_modules`, where a project has this package. `src/index.ts:80`
+- `honoJsx()` passes core's scope filter to its plugin as `include` (another renderer shares `.tsx`). `src/index.ts:105`
+- `honoJsx()` server, client and clientDev are `dist/server.js`, `dist/client.js` and `dist/client-dev.js`, found by path; no clientSetup. `src/index.ts:106`, `src/index.ts:108`
+- `honoJsx()` has no `readFlags`: core's default reader takes flags from the component's literal named exports. `../../droplets/src/core/discover.ts:155`, `test/index.test.ts:48`
+- `DropletProps` data is `Data | Promise<Data>`; children is a Hono `Child`. `src/index.ts:49`, `src/index.ts:52`
 - Plugin is named `droplets:hono-jsx` and runs with `enforce: "pre"`. `src/plugin.ts:32`, `src/plugin.ts:33`
 - Plugin resolveId maps `hono/jsx`, `hono/jsx/jsx-runtime` and `hono/jsx/jsx-dev-runtime` to their `hono/jsx/dom` builds, in the client environment only. `src/plugin.ts:17`, `src/plugin.ts:39`
 - Plugin DOM build lookup is a `Map`: a specifier that names an `Object.prototype` member finds nothing. `src/plugin.ts:38`

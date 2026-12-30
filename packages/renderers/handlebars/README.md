@@ -138,14 +138,15 @@ templates import `dist/runtime.js` by path.
 - Flags `+error.hbs` declares are ignored, with a warning under `vite dev` only: it follows the droplet's flags. `../../droplets/src/core/discover.ts:222`
 - `readTemplateFlags(source, where)` and `readFlags` live in `src/flags.ts`; the package entry exports `handlebars()` and its types alone, and `readFlags` reaches core on the renderer object. `src/flags.ts:51`, `src/flags.ts:110`, `src/index.ts:73`
 - Plugin is named `droplets:handlebars` and runs with `enforce: "pre"`. `src/plugin.ts:169`, `src/plugin.ts:172`
-- Plugin bundles `handlebars` and `handlebars/*` into the `ssr` and `server` builds (`noExternal`). `src/plugin.ts:180`, `src/plugin.ts:183`
-- Partials folder defaults to `src/partials`; `partials: false` registers none. `src/plugin.ts:191`
-- Helpers module defaults to `src/handlebars.ts`, then `src/handlebars.js`, when it exists; `helpers: false` registers none. `src/plugin.ts:160`, `src/plugin.ts:194`
+- Plugin adds `handlebars/runtime` to `optimizeDeps.include` under `serve`: Vite discovers no dependency from a module in `node_modules`, where a project has this package, and would serve it as CommonJS. `src/plugin.ts:177`
+- Plugin bundles `handlebars` and `handlebars/*` into the `ssr` and `server` builds (`noExternal`). `src/plugin.ts:182`, `src/plugin.ts:185`
+- Partials folder defaults to `src/partials`; `partials: false` registers none. `src/plugin.ts:193`
+- Helpers module defaults to `src/handlebars.ts`, then `src/handlebars.js`, when it exists; `helpers: false` registers none. `src/plugin.ts:160`, `src/plugin.ts:196`
 - Partials are every `.hbs` under the folder, sorted, named by path without `.hbs` (`layout/header`). `src/plugin.ts:84`, `src/plugin.ts:75`
-- Partials are compiled without the setup import; droplet templates import `virtual:droplets-handlebars/setup` first. `src/plugin.ts:226`, `src/plugin.ts:131`
-- Partials with a `<style>` block fail the build. `src/plugin.ts:223`
+- Partials are compiled without the setup import; droplet templates import `virtual:droplets-handlebars/setup` first. `src/plugin.ts:228`, `src/plugin.ts:131`
+- Partials with a `<style>` block fail the build. `src/plugin.ts:225`
 - Setup module registers each partial and calls `registerHelpers` on the renderer's environment, once per bundle. `src/plugin.ts:153`, `src/plugin.ts:155`
-- Setup module is invalidated when a partial or the helpers module is added or removed. `src/plugin.ts:233`, `src/plugin.ts:238`
+- Setup module is invalidated when a partial or the helpers module is added or removed. `src/plugin.ts:235`, `src/plugin.ts:240`
 - Compiled template module: `export default env.template(<spec>)`, importing `env` from `dist/runtime.js`. `src/plugin.ts:134`, `src/plugin.ts:58`
 - Compiled template module accepts no HMR update of its own, so an edit propagates to the droplet's client module: a hydrated droplet remounts in place (`droplets:hot-fallback`), one that is not gets its fragment again. `src/plugin.ts:127`, `../../../tests/dev-mixed/test/dev.test.ts:404`, `../../../tests/dev-mixed/test/dev.test.ts:394`
 - `compile` options go to `Handlebars.precompile`, with `srcName` always unset. `src/plugin.ts:128`
