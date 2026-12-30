@@ -172,7 +172,9 @@ export function handlebarsPlugin(options: HandlebarsRendererOptions = {}): Plugi
     enforce: "pre",
 
     config(_config, { command }) {
-      if (command !== "build") return;
+      // Vite discovers no dependency from a module in `node_modules`, where a
+      // project has this package, and would serve this one as CommonJS.
+      if (command === "serve") return { optimizeDeps: { include: ["@dropletsjs/renderer-handlebars > handlebars/runtime"] } };
       // `handlebars/runtime` is a dependency of this package, not of the
       // app: bundle it into the server builds instead of leaving an import
       // the app's node_modules may not resolve (pnpm) or the platform cannot

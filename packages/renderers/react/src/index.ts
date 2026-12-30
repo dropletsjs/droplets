@@ -43,6 +43,7 @@ import { fileURLToPath } from "node:url";
 import reactPlugin, { type Options } from "@vitejs/plugin-react";
 import type { DropletRenderer } from "@dropletsjs/droplets";
 import type { ReactNode } from "react";
+import type { Plugin } from "vite";
 import { reactRefreshPlugin } from "./refresh.ts";
 
 /** The props of `+droplet.tsx`: `data` from the loads (a promise when mounted, the value when hydrated) and the host's `children`. */
@@ -70,6 +71,21 @@ export type ReactRendererOptions = {
 // `src/` and `dist/` both sit directly under the package root.
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+const PACKAGE = "@dropletsjs/renderer-react";
+
+/**
+ * What the browser modules import, for `vite dev` to pre-bundle: Vite
+ * discovers no dependency from a module in `node_modules`, where a project
+ * has this package, and would serve `react-dom/client` as the CommonJS it is.
+ */
+function browserDependencies(): Plugin {
+  return {
+    name: "droplets:react-dependencies",
+    apply: "serve",
+    config: () => ({ optimizeDeps: { include: [`${PACKAGE} > react-dom/client`] } }),
+  };
+}
+
 /** The React renderer, for `droplets({ renderers: [react()] })`. */
 export function react({ plugin, vitePlugin }: ReactRendererOptions = {}): DropletRenderer {
   return {
@@ -81,18 +97,19 @@ export function react({ plugin, vitePlugin }: ReactRendererOptions = {}): Drople
     // modules are React's, and they compile for `react` whatever JSX source
     // tsconfig.json names (a project that started with Preact says `preact`).
     // Fast Refresh compiles those alone: never another renderer's modules.
-    ...(plugin === false
-      ? {}
-      : {
-          plugins: ({ include }) => [
+    plugins: ({ include }) => [
+      browserDependencies(),
+      ...(plugin === false
+        ? []
+        : [
             reactPlugin({
               ...(include ? { jsxImportSource: "react" } : {}),
               ...vitePlugin,
               ...(include ? { include } : {}),
             }),
             reactRefreshPlugin({ vitePlugin, include }),
-          ],
-        }),
+          ]),
+    ],
     server: resolve(packageRoot, "dist/server.js"),
     client: resolve(packageRoot, "dist/client.js"),
     clientDev: resolve(packageRoot, "dist/client-dev.js"),
