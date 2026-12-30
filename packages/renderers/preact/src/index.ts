@@ -42,6 +42,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DropletRenderer } from "@dropletsjs/droplets";
 import type { ComponentChildren } from "preact";
+import type { Plugin } from "vite";
 import { preactPlugin } from "./plugin.ts";
 
 /** The props of `+droplet.tsx`: `data` from the loads (always the value) and the host's `children`. */
@@ -66,6 +67,22 @@ export type PreactRendererOptions = {
 // `src/` and `dist/` both sit directly under the package root.
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+const PACKAGE = "@dropletsjs/renderer-preact";
+
+/**
+ * What the browser modules import, for `vite dev` to pre-bundle: Vite
+ * discovers no dependency from a module in `node_modules`, where a project
+ * has this package, and would serve a second copy of Preact next to the
+ * component's.
+ */
+function browserDependencies(): Plugin {
+  return {
+    name: "droplets:preact-dependencies",
+    apply: "serve",
+    config: () => ({ optimizeDeps: { include: [`${PACKAGE} > preact`, `${PACKAGE} > preact/hooks`] } }),
+  };
+}
+
 /** The Preact renderer, for `droplets({ renderers: [preact()] })`. */
 export function preact({ plugin }: PreactRendererOptions = {}): DropletRenderer {
   return {
@@ -74,7 +91,7 @@ export function preact({ plugin }: PreactRendererOptions = {}): DropletRenderer 
     packages: ["preact", "preact-render-to-string", "@dropletsjs/renderer-preact"],
     componentTypes: "@dropletsjs/renderer-preact",
     // With React, Solid or Hono JSX next to it, core says which `.tsx` modules are Preact's.
-    ...(plugin === false ? {} : { plugins: ({ include }) => [preactPlugin({ include })] }),
+    plugins: ({ include }) => [browserDependencies(), ...(plugin === false ? [] : [preactPlugin({ include })])],
     server: resolve(packageRoot, "dist/server.js"),
     client: resolve(packageRoot, "dist/client.js"),
     clientDev: resolve(packageRoot, "dist/client-dev.js"),

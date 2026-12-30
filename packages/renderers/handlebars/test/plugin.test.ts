@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import Handlebars from "handlebars";
-import { createServer, type RunnableDevEnvironment, type ViteDevServer } from "vite";
+import { createServer, type RunnableDevEnvironment, type UserConfig, type ViteDevServer } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   compileTemplate,
@@ -183,5 +183,15 @@ describe("configurable partials and helpers", () => {
     } finally {
       await server.close();
     }
+  });
+});
+
+describe("handlebarsPlugin", () => {
+  it("has vite dev, not a build, pre-bundle handlebars/runtime", () => {
+    const config = handlebarsPlugin().config as (config: UserConfig, env: { command: string }) => UserConfig;
+    expect(config({}, { command: "serve" })).toEqual({
+      optimizeDeps: { include: ["@dropletsjs/renderer-handlebars > handlebars/runtime"] },
+    });
+    expect(config({}, { command: "build" }).optimizeDeps).toBeUndefined();
   });
 });

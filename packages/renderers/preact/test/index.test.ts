@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { type DropletRenderer, importsPackage, validateRenderers } from "@dropletsjs/droplets";
 import { readExportedFlags } from "@dropletsjs/droplets/vite";
+import type { Plugin, UserConfig } from "vite";
 import { describe, expect, it } from "vitest";
 import { preact } from "../src/index.ts";
 
@@ -21,11 +22,21 @@ describe("preact()", () => {
     expect(existsSync(renderer.server), "build the package first").toBe(true);
     expect(existsSync(renderer.client)).toBe(true);
     expect(renderer.clientSetup).toBeUndefined();
-    expect((renderer.plugins as (scope: object) => unknown[])({})).toHaveLength(1);
+    expect((renderer.plugins as (scope: object) => unknown[])({})).toHaveLength(2);
   });
 
   it("leaves the Vite plugin out when asked", () => {
-    expect(preact({ plugin: false }).plugins).toBeUndefined();
+    expect((preact({ plugin: false }).plugins as (scope: object) => unknown[])({})).toHaveLength(1);
+  });
+
+  it("has vite dev pre-bundle what its browser modules import, whoever compiles the components", () => {
+    for (const { plugins } of [preact(), preact({ plugin: false })]) {
+      const [dependencies = expect.unreachable("a plugin")] = (plugins as (scope: object) => Plugin[])({});
+      expect(dependencies).toMatchObject({ name: "droplets:preact-dependencies", apply: "serve" });
+      expect((dependencies.config as () => UserConfig)()).toEqual({
+        optimizeDeps: { include: ["@dropletsjs/renderer-preact > preact", "@dropletsjs/renderer-preact > preact/hooks"] },
+      });
+    }
   });
 
   it("reads flags from the component's named exports with the default reader", () => {

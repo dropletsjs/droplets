@@ -41,6 +41,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DropletRenderer } from "@dropletsjs/droplets";
 import type { Child } from "hono/jsx";
+import type { Plugin } from "vite";
 import { honoJsxPlugin } from "./plugin.ts";
 
 /** The props of `+droplet.tsx`: `data` from the loads (a promise when mounted, the value otherwise) and the host's `children`. */
@@ -66,6 +67,32 @@ export type HonoJsxRendererOptions = {
 // `src/` and `dist/` both sit directly under the package root.
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+const PACKAGE = "@dropletsjs/renderer-hono-jsx";
+
+/**
+ * What the browser modules import, for `vite dev` to pre-bundle: Vite
+ * discovers no dependency from a module in `node_modules`, where a project
+ * has this package, and would serve a second copy of `hono/jsx/dom` next to
+ * the component's. The last two are the component's own imports (with
+ * `plugin: false` it may compile for the development runtime): found on the
+ * first visit, they would have Vite bundle Hono again under a loaded page.
+ */
+const BROWSER_DEPENDENCIES = [
+  `${PACKAGE} > hono/jsx/dom`,
+  `${PACKAGE} > hono/jsx/dom/client`,
+  `${PACKAGE} > hono/jsx/dom/jsx-runtime`,
+  `${PACKAGE} > hono/jsx/dom/jsx-dev-runtime`,
+  `${PACKAGE}/form`,
+];
+
+function browserDependencies(): Plugin {
+  return {
+    name: "droplets:hono-jsx-dependencies",
+    apply: "serve",
+    config: () => ({ optimizeDeps: { include: BROWSER_DEPENDENCIES } }),
+  };
+}
+
 /** The Hono JSX renderer, for `droplets({ renderers: [honoJsx()] })`. */
 export function honoJsx(options: HonoJsxRendererOptions = {}): DropletRenderer {
   return {
@@ -75,7 +102,7 @@ export function honoJsx(options: HonoJsxRendererOptions = {}): DropletRenderer {
     packages: ["hono/jsx", "@dropletsjs/renderer-hono-jsx"],
     componentTypes: "@dropletsjs/renderer-hono-jsx",
     // With React or Solid next to it, core says which `.tsx` modules are Hono's.
-    ...(options.plugin === false ? {} : { plugins: (scope) => [honoJsxPlugin({ include: scope.include })] }),
+    plugins: ({ include }) => [browserDependencies(), ...(options.plugin === false ? [] : [honoJsxPlugin({ include })])],
     server: resolve(packageRoot, "dist/server.js"),
     client: resolve(packageRoot, "dist/client.js"),
     clientDev: resolve(packageRoot, "dist/client-dev.js"),
