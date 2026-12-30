@@ -5,6 +5,8 @@ a user runs it. `test/dev.test.ts` checks that each droplet renders,
 hydrates on a host page of another origin and takes edits through its
 framework's HMR without a reload; `test/dev-isolation.test.ts` that a droplet
 whose component fails to import fails alone and answers again once fixed;
+`test/dev-installed.test.ts` that each renderer works from a real directory
+in `node_modules`, as a user has it;
 `test/production.test.ts` checks that none of that dev code reaches a
 `vite build` for Node or Cloudflare Workers, and that a build with
 `location` and `host` fixed holds no host or location token;
@@ -24,7 +26,8 @@ pnpm test:integration                             # every tests/* suite
 - Every package built: the fixture imports `@dropletsjs/*` from their
   `dist/` (`pnpm build`, or `pnpm build:dist` to skip the unit tests).
 - Chromium for Playwright (`pnpm --filter @dropletsjs/tests-dev-mixed exec
-  playwright install chromium`): `test/dev.test.ts` launches it.
+  playwright install chromium`): `test/dev.test.ts` and
+  `test/dev-installed.test.ts` launch it.
 - No fixed port: each suite asks the OS for free ones, so parallel runs and
   worktrees do not meet on one server.
 
@@ -73,6 +76,19 @@ import chain, while `healthy`, its `client.js`, its `_data` and `/index.js`
 answer 200 (the regression: the server registry imported every component
 statically, so one broken file failed the SSR module and every droplet with
 it). With the import removed, `broken` answers 200 on the next request.
+
+### `test/dev-installed.test.ts`: the packages installed
+
+The workspace links the packages, so their real path is outside
+`node_modules`, and Vite discovers what they import; in a user's project it
+does not. For each renderer this writes a project of its own in
+`.tmp/installed/<renderer>` with one droplet of the fixture, and unpacks
+`@dropletsjs/droplets`, the Node adapter and the renderer, packed with
+`pnpm pack`, into its `node_modules`. `vite dev` starts on a cold cache, and a
+host page on another origin must show the server's markup, hydrate it and
+count a click with no console error (the regression: React and Handlebars
+droplets went blank, Preact ones with hooks showed their error page and Hono
+JSX ones ignored clicks).
 
 ### `test/production.test.ts`: `vite build`
 
@@ -152,6 +168,10 @@ droplet lists of both tests.
 - Isolation test runs `vite --strictPort` on a port from `onFreePort()` in `.tmp/isolation`: the fixture without its droplets, plus `healthy` (a copy of `react-hello`) and `broken` (a React component importing `$droplets/server`). `test/dev-isolation.test.ts:17`, `test/dev-isolation.test.ts:58`
 - Isolation test: `broken` and `/src/droplets/broken/+droplet.tsx?droplets-renderer=react` answer 500 and the output names `$droplets/server … src/droplets/broken/+droplet.tsx`; `broken/client.js` (the registry's entry, which imports the refused component) and `healthy`, its `client.js`, `_data` and `/index.js` answer 200. `test/dev-isolation.test.ts:82`
 - Isolation test: with the import removed, `broken` answers 200 within 15 s, with no restart. `test/dev-isolation.test.ts:97`
+- Installed test: one project per renderer in `.tmp/installed/<renderer>`, with one droplet of the fixture; a shared project would let another droplet's import register a dependency the renderer does not list. `test/dev-installed.test.ts:47`
+- Installed test unpacks `pnpm pack` of core, the Node adapter and the renderer into the project's `node_modules`, and links their `dependencies` from the workspace; frameworks and Vite resolve from this package. `test/dev-installed.test.ts:71`
+- Installed test fails on a page error, a console error, a droplet that does not hydrate, a click that does not count (Handlebars has none) and a framework module served outside `.vite/deps`. `test/dev-installed.test.ts:209`
+- Installed test lets Lit load modules outside `.vite/deps`: under `vite dev` its client brings a second copy of `lit-html`. `test/dev-installed.test.ts:43`
 - Dev test warms up once so Vite's dependency optimization reload happens before the tests. `test/dev.test.ts:174`
 - `$RefreshSig$`/`$RefreshReg$` only in React modules, `__PREFRESH__` only in Preact modules under `vite dev`. `test/dev.test.ts:219`
 - React, Preact and Vue keep the count through a component edit. `test/dev.test.ts:233`

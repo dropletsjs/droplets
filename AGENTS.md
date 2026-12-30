@@ -17,7 +17,7 @@ Every folder of interest has its own `AGENTS.md` with that folder's rules and a 
 - `examples/shop`, `examples/wp-shop`: the shop demo, on SQLite and on WordPress.
 - `examples/hosts/*`: host stacks, outside the pnpm workspace (own toolchains, Docker Compose).
 - `tests/*`: end-to-end tests across packages. A package's own tests live in its `test/`.
-  `examples` (Playwright), `hosts` (Docker; `test/` static checks over `examples/` without it), `create-droplets`, `djs-add`, `dev-mixed` (`vite dev` + HMR, and the production build), `packages` (the packed tarballs, the workflows' triggers and runners, what CI runs for a path).
+  `examples` (Playwright), `hosts` (Docker; `test/` static checks over `examples/` without it), `create-droplets`, `djs-add`, `dev-mixed` (`vite dev` + HMR, the packages installed in `node_modules`, and the production build), `packages` (the packed tarballs, the workflows' triggers and runners, what CI runs for a path).
 
 ## Where things go
 

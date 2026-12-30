@@ -115,18 +115,19 @@ Vite); `client-setup` is a client entry.
 
 ## Facts
 
-- `react()` name is `"react"`. `src/index.ts:76`
-- `react()` extensions are `[".tsx", ".jsx"]`. `src/index.ts:77`
-- `react()` packages are `react`, `react-dom` and `@dropletsjs/renderer-react`: another renderer's droplet that imports one fails the build. `src/index.ts:78`, `../../droplets/src/vite/renderer-graphs.ts:77`
-- `react()` sets no `suffixes`. `src/index.ts:75`
-- `react()` componentTypes is `@dropletsjs/renderer-react`: `./$types` takes `DropletProps` and `DropletErrorProps` from it. `src/index.ts:79`, `../../droplets/src/vite/sync-types.ts:47`
-- `react()` server, client, clientDev and clientSetup are `dist/server.js`, `dist/client.js`, `dist/client-dev.js`, `dist/client-setup.js` under the package root. `src/index.ts:96`, `src/index.ts:100`
-- `react()` has no `readFlags`: core reads the named exports with `readExportedFlags`. `../../droplets/src/core/discover.ts:155`, `test/index.test.ts:46`
-- `react()` plugins are a function of core's scope: `@vitejs/plugin-react`, then `droplets:react-refresh`; `plugin: false` leaves `plugins` unset. `src/index.ts:87`
-- `react()` with `scope.include` (another renderer shares `.tsx`) sets plugin-react's `include` to it and `jsxImportSource` to `react`, unless `vitePlugin` names one. `src/index.ts:89`, `src/index.ts:91`
-- `vitePlugin` options are spread into plugin-react's after the scope's `jsxImportSource`, before its `include`. `src/index.ts:90`
-- `DropletProps` has `data` (a promise when mounted, the value when hydrated), `form?` and `children?`. `src/index.ts:49`
-- `DropletErrorProps` has `error` and `children?`. `src/index.ts:57`
+- `react()` name is `"react"`. `src/index.ts:92`
+- `react()` extensions are `[".tsx", ".jsx"]`. `src/index.ts:93`
+- `react()` packages are `react`, `react-dom` and `@dropletsjs/renderer-react`: another renderer's droplet that imports one fails the build. `src/index.ts:94`, `../../droplets/src/vite/renderer-graphs.ts:77`
+- `react()` sets no `suffixes`. `src/index.ts:91`
+- `react()` componentTypes is `@dropletsjs/renderer-react`: `./$types` takes `DropletProps` and `DropletErrorProps` from it. `src/index.ts:95`, `../../droplets/src/vite/sync-types.ts:47`
+- `react()` server, client, clientDev and clientSetup are `dist/server.js`, `dist/client.js`, `dist/client-dev.js`, `dist/client-setup.js` under the package root. `src/index.ts:113`, `src/index.ts:117`
+- `react()` has no `readFlags`: core reads the named exports with `readExportedFlags`. `../../droplets/src/core/discover.ts:155`, `test/index.test.ts:58`
+- `react()` plugins are a function of core's scope: `droplets:react-dependencies`, `@vitejs/plugin-react`, then `droplets:react-refresh`; `plugin: false` leaves only the first. `src/index.ts:100`
+- `droplets:react-dependencies` adds `react-dom/client` to `optimizeDeps.include` under `serve` (`@vitejs/plugin-react` lists `react` and `react-dom`): Vite discovers no dependency from a module in `node_modules`, where a project has this package. `src/index.ts:85`
+- `react()` with `scope.include` (another renderer shares `.tsx`) sets plugin-react's `include` to it and `jsxImportSource` to `react`, unless `vitePlugin` names one. `src/index.ts:106`, `src/index.ts:108`
+- `vitePlugin` options are spread into plugin-react's after the scope's `jsxImportSource`, before its `include`. `src/index.ts:107`
+- `DropletProps` has `data` (a promise when mounted, the value when hydrated), `form?` and `children?`. `src/index.ts:50`
+- `DropletErrorProps` has `error` and `children?`. `src/index.ts:58`
 - Server `render` returns `renderToString` of the component with the props and the children element; never a `head`. `src/server.ts:38`
 - Server `render` throws `component-not-renderable` (`the <kind> component is not a React component`, for the droplet) for a default export that is neither a function nor a `$$typeof` object. `src/server.ts:26`
 - `react-dom/server` resolves through its `exports` conditions: the Node build under Node, the edge build under `workerd` / `worker`. `src/server.ts:5`
