@@ -203,6 +203,25 @@ describe("createDevApp: a listed entry hydrates as a live render does", () => {
   });
 });
 
+describe("createDevApp: client.js", () => {
+  it("is never cached: its URL stays the same when Vite optimizes a dependency again", async () => {
+    const dev = createDevApp({
+      server: {
+        environments: { client: { transformRequest: async () => ({ code: "export const mount = () => {};" }) } },
+      } as unknown as ViteDevServer,
+      state: createInitialState(),
+      runtime: {
+        loadSsrModule: async () => ({ getDropletMeta: async () => ({ exists: true, ssr: true }) }) as unknown as SsrModule,
+        refreshDropletMap: async () => {},
+        folderById: () => new Map([["note", "note"]]),
+      },
+    });
+    const response = await dev.request("http://localhost/droplets/note/client.js?c=b1");
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+  });
+});
+
 describe("createDevApp: prerender files", () => {
   const app = (module: SsrModule = {}) =>
     createDevApp({
