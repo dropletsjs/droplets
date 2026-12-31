@@ -261,6 +261,7 @@ restarts the server.
 - Dev app: `/index.css` answers 404 without a shared stylesheet (`css.path` false or missing). `dev.ts:388`
 - Build: an empty shared stylesheet is removed from `dist/client/assets/`, and the 0-byte `droplets-css.js` chunk of its entry is never kept. `build.ts:342`, `build.ts:345`
 - Dev app sends no `Link` header. `dev.ts:442`
+- Dev app: `client.js` is `no-store`. Its URL keeps the one build hash of the server's start, while its code names Vite's optimized dependencies by `?v=`, which changes when Vite finds another one and reloads the page. `dev.ts:512`
 - Dev app re-reads `handle`, `+server.ts` routes and `handleError` from the SSR module per request. `dev.ts:396`, `dev.ts:397`, `dev.ts:399`
 - Dev app renders listed `entries` props live; nothing is prerendered. `dev.ts:415`
 - A listed entry's live render carries its render id and its hydration records, the error page's too, as a live fragment does. `dev.ts:484`, `dev.ts:493`

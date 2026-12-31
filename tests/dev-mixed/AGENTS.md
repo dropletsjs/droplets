@@ -18,6 +18,8 @@
   Checked by: `test/dev-isolation.test.ts`.
 - Each renderer starts its droplet on a cold cache and answers a click with the packages installed as real directories in `node_modules`, one project per renderer.
   Checked by: `test/dev-installed.test.ts`.
+- A dependency Vite finds after `vite dev` started leaves the droplet working once Vite has reloaded the page.
+  Checked by: `test/dev-installed.test.ts` ("vite dev finds a React package").
 - The tests import the packages' `dist/`: `pnpm build` first, then `pnpm test:integration`.
 - A behaviour change comes with a test; a fix with a test that failed before it.
 
