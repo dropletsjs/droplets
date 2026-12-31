@@ -13,6 +13,10 @@
  * the fixture's, must show its server markup, hydrate and answer a click,
  * with no error in the console and, but for Lit, every framework module from
  * Vite's optimized dependencies.
+ *
+ * Two more React projects import a package Vite finds only after it
+ * started: it optimizes again and reloads the page, which must not keep a
+ * `client.js` that names the dependencies of before.
  */
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -119,11 +123,19 @@ afterAll(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe.each(RENDERERS)("vite dev with $renderer installed in node_modules", (installed) => {
-  const { renderer, droplet, text, counts = true, copies = false } = installed;
-  const project = join(root, renderer);
+type ServeInput = { project: string; droplet: string };
+
+type Served = {
+  /** The host page, on another origin, with the droplet's fragment in it. */
+  hostUrl: string;
+  /** What Vite printed so far. */
+  output: () => string;
+  stop: () => Promise<void>;
+};
+
+/** `vite dev` in `project`, and a host page that embeds `droplet`. */
+async function serve({ project, droplet }: ServeInput): Promise<Served> {
   let server: ChildProcess | undefined;
-  let host: Server | undefined;
   let output = "";
   let origin = "";
   let hostUrl = "";
@@ -138,17 +150,21 @@ describe.each(RENDERERS)("vite dev with $renderer installed in node_modules", (i
     throw new Error(`vite did not start:\n${output}`);
   }
 
-  beforeAll(async () => {
-    await writeProject({ ...installed, project });
-    host = createServer((_request, response) => {
-      void fetch(`${origin}/droplets/${droplet}`, { headers: { "x-droplet-location": hostUrl } })
-        .then((answer) => answer.text())
-        .then((fragment) =>
-          response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(`<!doctype html><title>host</title>
+  const host: Server = createServer((_request, response) => {
+    void fetch(`${origin}/droplets/${droplet}`, { headers: { "x-droplet-location": hostUrl } })
+      .then((answer) => answer.text())
+      .then((fragment) =>
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(`<!doctype html><title>host</title>
 <link rel="icon" href="data:,"><script type="module" src="${origin}/index.js"></script>${fragment}`),
-        );
-    });
-    await new Promise<void>((done) => host?.listen(0, "localhost", done));
+      );
+  });
+  const stop = async () => {
+    await stopServer({ child: server });
+    host.closeAllConnections();
+    host.close();
+  };
+  try {
+    await new Promise<void>((done) => host.listen(0, "localhost", done));
     hostUrl = `http://localhost:${(host.address() as AddressInfo).port}/`;
     await onFreePort({
       start: async (port) => {
@@ -164,18 +180,30 @@ describe.each(RENDERERS)("vite dev with $renderer installed in node_modules", (i
         await waitForServer();
       },
     });
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+  return { hostUrl, output: () => output, stop };
+}
+
+describe.each(RENDERERS)("vite dev with $renderer installed in node_modules", (installed) => {
+  const { renderer, droplet, text, counts = true, copies = false } = installed;
+  const project = join(root, renderer);
+  let served: Served | undefined;
+
+  beforeAll(async () => {
+    await writeProject({ ...installed, project });
+    served = await serve({ project, droplet });
   });
 
-  afterAll(async () => {
-    await stopServer({ child: server });
-    host?.closeAllConnections();
-    host?.close();
-  });
+  afterAll(() => served?.stop());
 
   it("starts on a cold cache, keeps the server's markup and answers a click", async () => {
     const manifest = join(project, `node_modules/@dropletsjs/renderer-${renderer}/package.json`);
     expect(realpathSync(manifest), "the renderer is a directory, not a link").toBe(manifest);
-    expect(await (await fetch(hostUrl)).text(), output.slice(-1_000)).toContain(text);
+    const { hostUrl, output } = served!;
+    expect(await (await fetch(hostUrl)).text(), output().slice(-1_000)).toContain(text);
 
     const page = await browser!.newPage();
     const errors: string[] = [];
@@ -212,7 +240,96 @@ describe.each(RENDERERS)("vite dev with $renderer installed in node_modules", (i
       unbundled: [],
       text: [text],
     });
-    expect(output).not.toContain("Failed to resolve dependency");
+    expect(output()).not.toContain("Failed to resolve dependency");
+    await page.close();
+  });
+});
+
+type AddTallyInput = { project: string };
+
+/**
+ * `late-tally`, a React package in the project's `node_modules` that Vite
+ * does not know until a droplet imports it. It imports `react/jsx-runtime`
+ * too: with `react` alone Vite adds the package without a reload.
+ */
+function addTally({ project }: AddTallyInput): void {
+  const target = join(project, "node_modules/late-tally");
+  mkdirSync(target, { recursive: true });
+  writeFileSync(
+    join(target, "package.json"),
+    JSON.stringify({ name: "late-tally", version: "1.0.0", type: "module", exports: "./index.js" }),
+  );
+  writeFileSync(
+    join(target, "index.js"),
+    `import { useState } from "react";
+import { jsx } from "react/jsx-runtime";
+
+export function Tally() {
+  const [tally, setTally] = useState(0);
+  return jsx("button", { type: "button", onClick: () => setTally((n) => n + 1), children: tally });
+}
+`,
+  );
+}
+
+const TALLY_DROPLET = `/** @jsxImportSource react */
+import { useState } from "react";
+import { Tally } from "late-tally";
+
+export const ssr = true;
+export const hydrate = true;
+
+export default function Late() {
+  const [text] = useState("The tally came late");
+  return (
+    <section>
+      <p data-text>{text}</p>
+      <Tally />
+    </section>
+  );
+}
+`;
+
+describe.each([
+  { when: "on the first request, on a cold cache", folder: "react-late", edited: false },
+  { when: "in an edit while it runs", folder: "react-edited", edited: true },
+])("vite dev finds a React package $when", ({ folder, edited }) => {
+  const installed: Installed = { renderer: "react", factory: "react", droplet: "react-hello", text: "React greets the host" };
+  const { droplet } = installed;
+  const project = join(root, folder);
+  const component = join(project, `src/droplets/${droplet}/+droplet.tsx`);
+  let served: Served | undefined;
+
+  beforeAll(async () => {
+    await writeProject({ ...installed, project });
+    addTally({ project });
+    if (!edited) writeFileSync(component, TALLY_DROPLET);
+    served = await serve({ project, droplet });
+  });
+
+  afterAll(() => served?.stop());
+
+  it("shows the droplet and counts a click after Vite's reload", async () => {
+    const { hostUrl, output } = served!;
+    const page = await browser!.newPage();
+    await page.goto(hostUrl);
+    const text = page.locator(`[data-droplet="${droplet}"] [data-text]`);
+    const button = page.locator(`[data-droplet="${droplet}"] button`);
+    const clickCounts = async () => {
+      await button.click({ timeout: 1_000 }).catch(() => {});
+      return Number(await button.textContent({ timeout: 1_000 }).catch(() => 0)) > 0;
+    };
+    if (edited) {
+      await expect.poll(clickCounts, { timeout: 15_000 }).toBe(true);
+      writeFileSync(component, TALLY_DROPLET);
+    }
+
+    // Before the reload two versions of React may meet, with errors in the
+    // console: what counts is the page after it.
+    await expect.poll(output, { timeout: 15_000 }).toContain("optimized dependencies changed. reloading");
+    await expect
+      .poll(async () => ({ text: await text.allTextContents(), counts: await clickCounts() }), { timeout: 15_000 })
+      .toEqual({ text: ["The tally came late"], counts: true });
     await page.close();
   });
 });
