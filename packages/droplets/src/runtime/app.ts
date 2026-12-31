@@ -191,6 +191,8 @@ export type DropletsAppOptions = {
    * for next, for the host to pass on. Default: `true`.
    */
   linkHeader?: boolean;
+  /** Internal: the `Cache-Control` of `client.js`. Default: a month, immutable. */
+  clientCacheControl?: string;
   /** The `handle` export of `src/hooks.server.ts`, looked up per request. */
   getHandle?: GetHandle;
   /** Resolves `/api/*` to a `+server.ts` module. */
@@ -1444,7 +1446,8 @@ export function createDropletsApp(options: DropletsAppOptions): DropletsApp {
       const code = await options.loadClientModule(droplet);
       if (!code) return c.text("Not Found", 404);
       c.header("content-type", "application/javascript; charset=utf-8");
-      cacheForever({ c });
+      if (options.clientCacheControl) c.header("cache-control", options.clientCacheControl);
+      else cacheForever({ c });
       return c.body(code);
     } catch (error) {
       return failure({ c, options, error, as: "text", where: "client module" });

@@ -507,6 +507,9 @@ export function createDevApp({ server, state, runtime }: DevAppOptions): Droplet
     // `/index.js` is the entry itself, and modules come one by one: nothing
     // worth announcing ahead.
     linkHeader: false,
+    // The code names Vite's optimized dependencies by version, which change
+    // while the server runs; the module's own URL does not.
+    clientCacheControl: "no-store",
     buildHash: state.buildHash,
     tokenNonce: state.tokenNonce,
     // `vite dev` computes `location` and `host` per request, set or not.
