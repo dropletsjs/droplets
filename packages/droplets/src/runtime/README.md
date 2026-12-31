@@ -71,7 +71,7 @@ Public pieces: `$droplets/server` (`./server`, `server.ts`) and `./enhance`
 | `GET /droplets/:id` | The fragment HTML (live, prerendered or the error page). |
 | `POST /droplets/:id` | JSON body: render with those props. Form body: run the action. |
 | `GET\|POST /droplets/:id/_data` | `{ data, form? }` or `{ error }` as JSON. |
-| `GET /droplets/:id/style.css`, `/client.js` | The droplet's CSS and client module, cached a month, immutable. |
+| `GET /droplets/:id/style.css`, `/client.js` | The droplet's CSS and client module, cached a month, immutable; under `vite dev` `client.js` is `no-store`. |
 | `/api`, `/api/*` | The project's `+server.ts` routes. |
 | import map path | Only with `importMap` set. |
 
@@ -217,7 +217,8 @@ Then the route.
 - `styleImports` is `style.css`: one `@import url("../../<file>")` per stylesheet, relative to `/droplets/<id>/style.css`; `vite build` writes the same as a file. `app.ts:352`, `../vite/build.ts:356`
 - A fragment links and preloads `style.css` only when the droplet has stylesheets. `app.ts:1602`
 - `client.js` answers 404 for an unknown droplet, `hydrate === false` or no loader. `app.ts:1216`
-- Cached files get `public, max-age=2592000, immutable`. `app.ts:1057`
+- Cached files get `public, max-age=2592000, immutable`. `app.ts:1112`
+- `clientCacheControl` (internal) replaces that for `client.js`; only `vite dev` sets it. `app.ts:1449`, `../vite/dev.ts:512`
 - With `fileHeaders` (`fileHeaderTable(config)`, what `createServerApp` passes), every 2xx or 304 answer to a path the table matches gets that rule's headers, with the other headers the table names removed, set inside `handle`; without it (`vite dev`, the prerender) each route keeps its own. `app.ts:211`, `app.ts:1265`, `file-headers.ts:80`
 - With `fileHeaders`, the `cors` middleware is skipped for every path the table matches (a preflight there included): a build file's only `Access-Control-Allow-Origin` is the table's `*`. Without `fileHeaders`, `cors` covers every route. `app.ts:1123`
 - The import map answers 404 when none is configured, is `no-store`, and escapes `<`. `app.ts:1135`
