@@ -86,9 +86,21 @@ does not. For each renderer this writes a project of its own in
 `@dropletsjs/droplets`, the Node adapter and the renderer, packed with
 `pnpm pack`, into its `node_modules`. `vite dev` starts on a cold cache, and a
 host page on another origin must show the server's markup, hydrate it and
-count a click with no console error (the regression: React and Handlebars
-droplets went blank, Preact ones with hooks showed their error page and Hono
-JSX ones ignored clicks).
+count a click with no console error and no reload (the regression: React and
+Handlebars droplets went blank, Preact ones with hooks showed their error page
+and Hono JSX ones ignored clicks).
+
+The browser asks for the component and for the renderer's client at once. A
+dependency the component registers first is there for the renderer too, so one
+the renderer does not list shows only when its client comes first (the
+regression: now and then, on a first visit, Vue droplets ignored clicks and
+Lit ones showed their error page). Each project is visited in both orders; a
+plugin in its Vite config holds the component back for the second.
+
+`vue-library` adds a small Vue package to the project, one that imports
+`@vue/shared` too, and `lit-directives` imports directives and a decorator:
+what Vite finds after it has bundled the renderer's list must not change those
+files, or it reloads the page.
 
 Two more React projects (`react-late`, `react-edited`) import `late-tally`, a
 small React package written into their `node_modules`: one from the first
@@ -176,11 +188,11 @@ droplet lists of both tests.
 - Isolation test runs `vite --strictPort` on a port from `onFreePort()` in `.tmp/isolation`: the fixture without its droplets, plus `healthy` (a copy of `react-hello`) and `broken` (a React component importing `$droplets/server`). `test/dev-isolation.test.ts:17`, `test/dev-isolation.test.ts:58`
 - Isolation test: `broken` and `/src/droplets/broken/+droplet.tsx?droplets-renderer=react` answer 500 and the output names `$droplets/server … src/droplets/broken/+droplet.tsx`; `broken/client.js` (the registry's entry, which imports the refused component) and `healthy`, its `client.js`, `_data` and `/index.js` answer 200. `test/dev-isolation.test.ts:82`
 - Isolation test: with the import removed, `broken` answers 200 within 15 s, with no restart. `test/dev-isolation.test.ts:97`
-- Installed test: one project per renderer in `.tmp/installed/<renderer>`, with one droplet of the fixture; a shared project would let another droplet's import register a dependency the renderer does not list. `test/dev-installed.test.ts:51`
-- Installed test unpacks `pnpm pack` of core, the Node adapter and the renderer into the project's `node_modules`, and links their `dependencies` from the workspace; frameworks and Vite resolve from this package. `test/dev-installed.test.ts:75`
-- Installed test fails on a page error, a console error, a droplet that does not hydrate, a click that does not count (Handlebars has none) and a framework module served outside `.vite/deps`. `test/dev-installed.test.ts:237`
-- Installed test lets Lit load modules outside `.vite/deps`: under `vite dev` its client brings a second copy of `lit-html`. `test/dev-installed.test.ts:47`
-- Installed test: `late-tally` imports `react` and `react/jsx-runtime`; with `react` alone Vite adds it without a reload. The test waits for Vite's "optimized dependencies changed. reloading". `test/dev-installed.test.ts:255`, `test/dev-installed.test.ts:329`
+- Installed test: one project per renderer in `.tmp/installed/<name>`, with one droplet of the fixture, rewritten in `vue-library` and `lit-directives`; a shared project would let another droplet's import register a dependency the renderer does not list. `test/dev-installed.test.ts:59`
+- Installed test unpacks `pnpm pack` of core, the Node adapter and the renderer into the project's `node_modules`, and links their `dependencies` from the workspace; frameworks and Vite resolve from this package. `test/dev-installed.test.ts:121`
+- Installed test fails on a page error, a console error, a droplet that does not hydrate, a click that does not count (Handlebars has none) a framework module served outside `.vite/deps` and a reload by Vite. `test/dev-installed.test.ts:382`
+- Installed test visits each project twice, each time on a cold cache: as the requests come, and with `COMPONENT_LAST` set, when the component's client transform waits until the renderer's `dist/` modules are served and none came for 300 ms. `test/dev-installed.test.ts:93`, `test/dev-installed.test.ts:344`
+- Installed test: `late-tally` imports `react` and `react/jsx-runtime`; with `react` alone Vite adds it without a reload. The test waits for Vite's "optimized dependencies changed. reloading". `test/dev-installed.test.ts:399`, `test/dev-installed.test.ts:468`
 - Dev test warms up once so Vite's dependency optimization reload happens before the tests. `test/dev.test.ts:174`
 - `$RefreshSig$`/`$RefreshReg$` only in React modules, `__PREFRESH__` only in Preact modules under `vite dev`. `test/dev.test.ts:219`
 - React, Preact and Vue keep the count through a component edit. `test/dev.test.ts:233`

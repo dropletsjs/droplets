@@ -150,13 +150,17 @@ inside it) is checked in Chromium by `tests/examples/e2e/lit.spec.ts`.
 
 ## Facts
 
-- `lit()` returns the renderer named `lit`, claiming `.lit.ts` and `.lit.js`. `src/index.ts:88`, `src/index.ts:89`
-- `lit()` packages are `lit`, `lit-html`, `lit-element`, `@lit/reactive-element`, `@lit-labs/ssr-client` and `@dropletsjs/renderer-lit`. `src/index.ts:90`
-- `lit()` componentTypes is `@dropletsjs/renderer-lit`: `./$types` takes `DropletProps` and `DropletErrorProps` from this package. `src/index.ts:91`, `../../droplets/src/vite/sync-types.ts:47`
-- `lit()` server, client, clientDev and clientSetup are `dist/server.js`, `dist/client.js`, `dist/client-dev.js` and `dist/client-setup.js`, found by path. `src/index.ts:93`, `src/index.ts:97`
+- `lit()` returns the renderer named `lit`, claiming `.lit.ts` and `.lit.js`. `src/index.ts:124`, `src/index.ts:125`
+- `lit()` packages are `lit`, `lit-html`, `lit-element`, `@lit/reactive-element`, `@lit-labs/ssr-client` and `@dropletsjs/renderer-lit`. `src/index.ts:126`
+- `lit()` plugins are `droplets:lit-dependencies`, then `droplets:lit`. `src/index.ts:128`
+- `droplets:lit-dependencies` adds what the browser modules import to `optimizeDeps.include` under `serve`: `lit`, `lit/static-html.js`, `@lit-labs/ssr-client` and its `lit-element-hydrate-support.js`; Vite discovers no dependency from a module in `node_modules`, where a project has this package. `src/index.ts:96`
+- `droplets:lit-dependencies` adds `lit/directive.js`, `lit/directive-helpers.js` and `@lit/reactive-element` too: without them a component that imports a directive or a decorator, found on the first visit, would reload the page. `src/index.ts:96`
+- `droplets:lit-dependencies` adds nothing when one of Lit's packages is in `optimizeDeps.exclude`, where core puts the client's externals: pre-bundled, it would be a second copy. `src/index.ts:112`
+- `lit()` componentTypes is `@dropletsjs/renderer-lit`: `./$types` takes `DropletProps` and `DropletErrorProps` from this package. `src/index.ts:127`, `../../droplets/src/vite/sync-types.ts:47`
+- `lit()` server, client, clientDev and clientSetup are `dist/server.js`, `dist/client.js`, `dist/client-dev.js` and `dist/client-setup.js`, found by path. `src/index.ts:129`, `src/index.ts:133`
 - `lit()` has no `readFlags`: core's default reader takes flags from the component's literal named exports. `../../droplets/src/core/discover.ts:155`
-- `lit({ prefix })` must match `^[a-z][a-z0-9-]*$` (a lowercase letter, then lowercase letters, digits and hyphens), or `lit()` throws naming that. `src/index.ts:84`, `src/index.ts:84`, `test/index.test.ts:31`
-- `DropletProps` data is always a value (`Data`), never a promise: the renderer awaits it. `src/index.ts:61`, `src/client.ts:77`
+- `lit({ prefix })` must match `^[a-z][a-z0-9-]*$` (a lowercase letter, then lowercase letters, digits and hyphens), or `lit()` throws naming that. `src/index.ts:120`, `src/index.ts:120`, `test/index.test.ts:62`
+- `DropletProps` data is always a value (`Data`), never a promise: the renderer awaits it. `src/index.ts:62`, `src/client.ts:77`
 - Prefix defaults to the droplets server's element name, read from the core plugin's `api.element()` once the config is resolved; `lit` when there is none. `src/plugin.ts:69`
 - Prefix reaches the server and client modules through `virtual:droplets-renderer-lit`. `src/plugin.ts:23`, `src/plugin.ts:94`
 - Plugin is named `droplets:lit` and runs with `enforce: "pre"`. `src/plugin.ts:63`, `src/plugin.ts:64`
