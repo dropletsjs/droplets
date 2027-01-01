@@ -4,6 +4,7 @@ import { dropletsError, formatMessage, formatterOf, setErrorFormatter } from "..
 import {
   ACTIONS_NOT_OBJECT,
   DROPLET_LOAD_FAILED,
+  DROPLET_RENDER_FAILED,
   ENTRIES_NOT_ARRAY,
   ENTRY_FILE_DUPLICATE,
   ENTRY_FILE_INVALID,
@@ -76,6 +77,8 @@ type ClientLoad = (event: DropletLoadEvent) => unknown;
 type UniversalModule = { load?: ClientLoad; handleError?: unknown; props?: unknown };
 
 type DropletRegistryEntry = {
+  /** The component's file name, `+droplet.<ext>`, for the log; a script droplet has none here. */
+  file?: string;
   /** The component module, as its renderer's Vite plugin compiled it: imported at start in a build, on demand under `vite dev`. */
   component?: () => Promise<ComponentModule>;
   /** The server side of the renderer that handles `component`. */
@@ -84,6 +87,8 @@ type DropletRegistryEntry = {
   hydrate?: HydrateMode;
   prerender?: boolean;
   load?: () => Promise<UniversalModule>;
+  /** `+droplet.ts` or `+droplet.js`, for the log; set with `load`. */
+  loadFile?: string;
   serverLoad?: () => Promise<ServerModule>;
   /** The error page module, in the droplet's framework; it follows the droplet's flags. */
   error?: () => Promise<ComponentModule>;
@@ -305,17 +310,22 @@ function stampOf({ ids, droplet, render }: StampOfInput): PromiseStamp | undefin
   return ids ? createStamp({ prefix: recordKey({ element: ids.element, build: ids.build, droplet, render }) }) : undefined;
 }
 
-type ServerFailureInput = { name: string; error: unknown };
+/** What of the droplet failed, as the log names it. */
+type FailedPart = { message: typeof DROPLET_LOAD_FAILED | typeof DROPLET_RENDER_FAILED; file: string | undefined };
+
+const SERVER_LOAD: FailedPart = { message: DROPLET_LOAD_FAILED, file: "+droplet.server.ts" };
+
+type ServerFailureInput = { name: string; error: unknown; part: FailedPart };
 
 type ServerFailure = { failed: true; error: unknown };
 
 /**
- * A load threw: the error goes through `handleError` in `+droplet.server.ts`
- * and comes out as it leaves the server. Without `+error.*`, or when
- * `handleError` throws, there is nothing to show: unhandled.
+ * A load or the render threw: the error goes through `handleError` in
+ * `+droplet.server.ts` and comes out as it leaves the server. Without
+ * `+error.*`, or when `handleError` throws, there is nothing to show: unhandled.
  */
-async function serverFailure({ name, error }: ServerFailureInput): Promise<ServerFailure> {
-  console.error(formatMessage({ message: DROPLET_LOAD_FAILED, droplet: name, file: "+droplet.server.ts" }), error);
+async function serverFailure({ name, error, part }: ServerFailureInput): Promise<ServerFailure> {
+  console.error(formatMessage({ ...part, droplet: name }), error);
   const entry = findEntry({ name });
   if (!entry?.error) {
     throw new UnhandledDropletError({ droplet: name, message: ERROR_PAGE_MISSING, cause: error });
@@ -347,7 +357,7 @@ export async function loadDropletData(name: string, event: LoadEvent, options: {
     return { data, wire, ...((await hasUniversalLoad({ name })) ? {} : { hasLoad: false }) };
   } catch (error) {
     if (isAnswer({ error, event })) throw error;
-    return serverFailure({ name, error });
+    return serverFailure({ name, error, part: SERVER_LOAD });
   }
 }
 
@@ -442,12 +452,15 @@ export async function renderDroplet(name: string, event: LoadEvent, options: Ren
   const module = await entry.component();
 
   let serverData: unknown;
+  /** What runs now: a payload check counts as the load whose value it reads. */
+  let part = SERVER_LOAD;
   const renderId = createRenderId();
   const stamp = stampOf({ ids: options.ids, droplet: name, render: renderId });
   try {
     serverData = await runServerLoad({ name, event, stamp });
     // Checked on every render, sent or not: a value that renders here never fails only later, through `_data`.
     const serverWire = encodePayload({ value: serverData, what: "server data", droplet: name });
+    part = { message: DROPLET_LOAD_FAILED, file: entry.loadFile };
     const hasLoad = await hasUniversalLoad({ name });
     const data = await runUniversalLoad({ name, event, serverData, stamp });
     // Without a load the component gets the server data: its wire form is the one just checked.
@@ -456,6 +469,7 @@ export async function renderDroplet(name: string, event: LoadEvent, options: Ren
       : options.encodeData
         ? encodePayload({ value: data, what: "load result", droplet: name })
         : undefined;
+    part = { message: DROPLET_RENDER_FAILED, file: entry.file };
     const props = options.form === undefined ? { data } : { data, form: options.form };
     const { html, head, records } = await renderWith({
       renderer: entry.renderer,
@@ -481,7 +495,7 @@ export async function renderDroplet(name: string, event: LoadEvent, options: Ren
     };
   } catch (error) {
     if (isAnswer({ error, event })) throw error;
-    return serverFailure({ name, error });
+    return serverFailure({ name, error, part });
   }
 }
 

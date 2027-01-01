@@ -195,7 +195,7 @@ export const PRERENDER_RENDER_NOT_STORED = {
   level: "warning",
   what: ({ props, status, path }: { props: string; status: number; path: string }) =>
     `prerendering with ${props} answered ${status}; not stored, it renders live${path ? `, and ${path} is not written` : ""}`,
-  fix: "make the loads answer for these props (error() and redirect() are never stored), or drop the entry",
+  fix: "make the loads and the component answer for these props (error() and redirect() are never stored), or drop the entry",
 } satisfies AnyMessage;
 
 export const PRERENDER_FILE_ERROR_PAGE = {
@@ -203,7 +203,7 @@ export const PRERENDER_FILE_ERROR_PAGE = {
   level: "warning",
   what: ({ props, path }: { props: string; path: string }) =>
     `prerendering with ${props} failed and stored its +error page; ${path} is not written`,
-  fix: "fix the load for these props: the file is written once its render succeeds",
+  fix: "fix the load or the component for these props: the file is written once its render succeeds",
 } satisfies AnyMessage;
 
 export const PRERENDER_FILE_NOT_WRITTEN = {

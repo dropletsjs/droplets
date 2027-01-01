@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDeadline } from "../../src/runtime/render-timeout.ts";
 import type { LoadEvent } from "../../src/runtime/server.ts";
 
@@ -66,6 +66,70 @@ describe("entry-server: a failed load without handleError", () => {
       },
     });
     expect(await loadDropletData("failing", loadEvent())).toEqual({ failed: true, error: { message: "Try later" } });
+  });
+});
+
+describe("entry-server: the log names what failed and its file", () => {
+  const cause = new Error("broke");
+  const broken = () => {
+    throw cause;
+  };
+  const event = () => ({ request: new Request("http://drops.test/droplets/card"), props: {} }) as LoadEvent;
+  const card = {
+    file: "+droplet.vue",
+    component: async () => ({}),
+    renderer: { render: () => "<p>x</p>" },
+    error: async () => ({}),
+  };
+  const refused = () => ({ format: () => "x" });
+  const loads = { serverLoad: async () => ({ load: () => ({}) }), loadFile: "+droplet.js" };
+  const serverLoad = "droplets error droplet-load-failed\n  droplet: card\n  file: +droplet.server.ts\n  what: the droplet's load failed;";
+  const load = "droplets error droplet-load-failed\n  droplet: card\n  file: +droplet.js\n  what: the droplet's load failed;";
+  const render =
+    "droplets error droplet-render-failed\n  droplet: card\n  file: +droplet.vue\n  what: the droplet's component failed to render;";
+
+  type Case = [what: string, droplet: Record<string, unknown>, line: string];
+  const cases: Case[] = [
+    ["the server load", { ...card, ...loads, serverLoad: async () => ({ load: broken }) }, serverLoad],
+    ["server data the payload refuses", { ...card, serverLoad: async () => ({ load: refused }) }, serverLoad],
+    ["the load of +droplet.ts", { ...card, ...loads, load: async () => ({ load: broken }) }, load],
+    ["a load result the payload refuses", { ...card, ...loads, load: async () => ({ load: refused }) }, load],
+    ["the component", { ...card, ...loads, load: async () => ({ load: () => ({}) }), renderer: { render: broken } }, render],
+    ["the component of a droplet without a load", { ...card, renderer: { render: broken } }, render],
+    ["hydration records the payload refuses", { ...card, renderer: { render: () => ({ html: "", records: refused() }) } }, render],
+  ];
+
+  let logged = vi.spyOn(console, "error");
+  beforeEach(() => {
+    logged = vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+  afterEach(() => logged.mockRestore());
+
+  for (const isDev of [false, true]) {
+    it.each(cases)(`${isDev ? "under vite dev" : "in production"}, once: %s`, async (_what, droplet, line) => {
+      vi.stubEnv("DEV", isDev);
+      const { renderDroplet } = await entryServer({ droplets: { card: droplet } });
+      expect((await renderDroplet("card", event(), { encodeData: true }))?.failed).toBe(true);
+      expect(logged).toHaveBeenCalledTimes(1);
+      expect(logged.mock.calls[0]?.[0]).toContain(line);
+      expect(logged.mock.calls[0]?.[1]).toBeInstanceOf(Error);
+    });
+  }
+
+  it("names the server load for _data", async () => {
+    const { loadDropletData } = await entryServer({ droplets: { card: { ...card, serverLoad: async () => ({ load: broken }) } } });
+    expect((await loadDropletData("card", event())).failed).toBe(true);
+    expect(logged.mock.calls).toEqual([[expect.stringContaining(serverLoad), cause]]);
+  });
+
+  it("logs a failed render without an error page once, and throws a message true for a render", async () => {
+    const { renderDroplet } = await entryServer({ droplets: { card: { ...card, error: undefined, renderer: { render: broken } } } });
+    await expect(renderDroplet("card", event())).rejects.toMatchObject({
+      code: "error-page-missing",
+      reason: "a load or the render failed and there is no error page (+error.*)",
+      cause,
+    });
+    expect(logged.mock.calls).toEqual([[expect.stringContaining(render), cause]]);
   });
 });
 
