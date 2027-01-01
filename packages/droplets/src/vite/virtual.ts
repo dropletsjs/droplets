@@ -268,11 +268,13 @@ export function buildServerCode({
     members.push(
       [
         `  ${JSON.stringify(entry.id)}: {`,
+        ...(isScriptDroplet(entry) ? [] : [`    file: ${JSON.stringify(entry.file)},`]),
         `    component: ${componentThunk},`,
         `    renderer: ${renderers.variable(entry.renderer)},`,
         `    ssr: ${entry.ssr},`,
         `    hydrate: ${JSON.stringify(entry.hydrate)},`,
         `    prerender: ${entry.prerender === true},`,
+        ...(entry.loadFile ? [`    loadFile: ${JSON.stringify(entry.loadFile)},`] : []),
         `    load: ${loadThunk},`,
         `    serverLoad: ${serverLoadThunk},`,
         `    error: ${errorThunk},`,

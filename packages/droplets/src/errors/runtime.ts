@@ -25,11 +25,18 @@ export const DROPLET_LOAD_FAILED = {
   fix: "read the error logged after this message; the droplet renders its +error page with what handleError returns",
 } satisfies AnyMessage;
 
+export const DROPLET_RENDER_FAILED = {
+  code: "droplet-render-failed",
+  level: "error",
+  what: "the droplet's component failed to render; the error follows",
+  fix: "read the error logged after this message; the droplet renders its +error page with what handleError returns",
+} satisfies AnyMessage;
+
 export const ERROR_PAGE_MISSING = {
   code: "error-page-missing",
   level: "error",
-  what: "load failed and there is no error page (+error.*)",
-  fix: "add +error.<ext> to the droplet's folder, in its framework, or handle the failure inside the load",
+  what: "a load or the render failed and there is no error page (+error.*)",
+  fix: "add +error.<ext> to the droplet's folder, in its framework, or handle the failure in the load or the component that failed",
 } satisfies AnyMessage;
 
 export const HANDLE_ERROR_THREW = {
@@ -533,11 +540,15 @@ export const RUNTIME_PAGES: ErrorPages = {
     see: "/guides/errors/",
   },
   "droplet-load-failed": {
-    when: "On the server, when a droplet's load in +droplet.server.ts throws or rejects, in production as under vite dev and the prerender.",
+    when: "On the server, when a droplet's load in +droplet.server.ts or +droplet.ts throws, rejects or returns what the payload cannot carry, in production as under vite dev and the prerender.",
+    see: "/guides/errors/",
+  },
+  "droplet-render-failed": {
+    when: "On the server, when a droplet's component throws while it renders, its loads done, in production as under vite dev and the prerender.",
     see: "/guides/errors/",
   },
   "error-page-missing": {
-    when: "On the server, when a droplet's load fails and the droplet has no +error page to show it: the request answers 500.",
+    when: "On the server, when a droplet's load or its component's render fails and the droplet has no +error page to show it: the request answers 500.",
     see: "/guides/errors/",
   },
   "handle-error-threw": {

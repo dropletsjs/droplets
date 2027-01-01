@@ -93,6 +93,11 @@ describe("buildServerCode", () => {
     expect(code).toContain('import * as component_0 from "/src/droplets/hello/+droplet.svelte";');
     expect(code).toContain('import * as load_0 from "/src/droplets/hello/+droplet.js";');
     expect(code).toContain('import * as serverLoad_0 from "/src/droplets/hello/+droplet.server.ts";');
+    // The names the log gives a failure, as they are on disk.
+    expect(code).toContain('file: "+droplet.svelte",');
+    expect(code).toContain('loadFile: "+droplet.js",');
+    expect(code).toContain('file: "+Droplet.vue",');
+    expect(code.match(/loadFile:/g)).toHaveLength(1);
     expect(code).toContain("component: () => Promise.resolve(component_0),");
     expect(code).toContain("renderer: renderer_0,");
     expect(code).toContain("load: () => Promise.resolve(load_0),");
