@@ -207,6 +207,7 @@ restarts the server.
 - Server registry wraps every component, error page, `+droplet.ts` and `+droplet.server.ts` in a thunk: in a build a static import, so the bundler sees the whole graph; under `vite dev` an `import()`, so a droplet whose file throws as it is imported fails its own requests alone. `virtual.ts:245`, `virtual.ts:246`
 - Server registry under `vite dev` evaluates each on-demand import through `withoutRequestInfo`, as the SSR module is evaluated: a module's top level never keeps the first request's location. `virtual.ts:242`
 - Server registry: a script droplet's component is `Object.freeze({})`; the file is never imported on the server. `virtual.ts:260`
+- Server registry holds the file names the log gives a failure: `file` (the component, absent for a script droplet) and `loadFile` (`+droplet.ts` or `.js`, absent without one). `virtual.ts:271`, `virtual.ts:277`
 - Server registry takes `ssr`, `hydrate` and `prerender` from the discovered entry. `virtual.ts:273`
 - Load files: the registry and the client module import `loadFile` and `serverLoadFile` of the entry (`+droplet.ts` or `.js`, `+droplet.server.ts` or `.js`), as discovery named them. `virtual.ts:265`, `virtual.ts:266`, `virtual.ts:634`
 - `$droplets/env` exports `browser`, `dev` and `building` (SSR and `Symbol.for("droplets.building")` set). `virtual.ts:877`, `virtual.ts:880`
