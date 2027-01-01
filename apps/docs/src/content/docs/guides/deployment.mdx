@@ -468,7 +468,11 @@ A production server logs errors only, with `console.error`: a message
 (a `droplets error <code>` block, see [Error codes](/errors/)), then the
 error itself, nothing else. Those are:
 
-- a droplet's load failed ([`droplet-load-failed`](/errors/droplet-load-failed/));
+- a droplet's load failed ([`droplet-load-failed`](/errors/droplet-load-failed/)),
+  with the file it is in, `+droplet.server.ts` or `+droplet.ts`;
+- a droplet's component failed to render
+  ([`droplet-render-failed`](/errors/droplet-render-failed/)), with the
+  component's file;
 - a form action failed ([`action-failed`](/errors/action-failed/));
 - an action's `redirect()` points off this server and its trusted origins,
   answered `400`;
