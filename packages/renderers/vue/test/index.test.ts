@@ -1,5 +1,10 @@
 import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type ReadFlagsInput, validateRenderers } from "@dropletsjs/droplets";
+import { droplets } from "@dropletsjs/droplets/vite";
+import { type Plugin, resolveConfig, type UserConfig } from "vite";
 import { describe, expect, it } from "vitest";
 import { readFlags } from "../src/flags.ts";
 import { vue } from "../src/index.ts";
@@ -24,17 +29,52 @@ describe("vue()", () => {
     expect(renderer.client).toMatch(/[\\/]dist[\\/]client\.js$/);
     expect(existsSync(renderer.server), "build the package first").toBe(true);
     expect(existsSync(renderer.client)).toBe(true);
-    expect(renderer.plugins).toHaveLength(1);
+    expect(renderer.plugins).toHaveLength(2);
   });
 
   it("leaves the Vite plugin out when asked", () => {
-    expect(vue({ plugin: false }).plugins).toBeUndefined();
+    expect(vue({ plugin: false }).plugins).toHaveLength(1);
+  });
+
+  it("has vite dev pre-bundle what its browser modules import, whoever compiles the components", () => {
+    for (const { plugins } of [vue(), vue({ plugin: false })]) {
+      const [dependencies = expect.unreachable("a plugin")] = plugins as Plugin[];
+      expect(dependencies).toMatchObject({ name: "droplets:vue-dependencies", apply: "serve" });
+      expect((dependencies.config as (config: UserConfig) => UserConfig)({})).toEqual({
+        optimizeDeps: {
+          include: ["@dropletsjs/renderer-vue > vue", "@dropletsjs/renderer-vue/children", "@dropletsjs/renderer-vue > vue > @vue/shared"],
+        },
+      });
+    }
+  });
+
+  it("leaves Vue out of the pre-bundling when it is a client external, as core says in optimizeDeps.exclude", async () => {
+    const root = await mkdtemp(join(tmpdir(), "droplets-vue-"));
+    const dependenciesWith = async (external: string[]) => {
+      const config = await resolveConfig(
+        {
+          configFile: false,
+          root,
+          logLevel: "silent",
+          plugins: [droplets({ renderers: [vue()] })],
+          environments: { client: { build: { rolldownOptions: { external } } } },
+        },
+        "serve",
+      );
+      return config.optimizeDeps.include ?? [];
+    };
+    try {
+      expect(await dependenciesWith([])).toContain("@dropletsjs/renderer-vue > vue");
+      expect(await dependenciesWith(["vue"])).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it("forwards plugin options", () => {
     // The plugin is opaque; what matters is that the options reach it without throwing.
-    expect(vue({ vitePlugin: { features: { customElement: /\.ce\.vue$/ } } }).plugins).toHaveLength(1);
-    expect(vue({ vitePlugin: { customElement: true } }).plugins).toHaveLength(1);
+    expect(vue({ vitePlugin: { features: { customElement: /\.ce\.vue$/ } } }).plugins).toHaveLength(2);
+    expect(vue({ vitePlugin: { customElement: true } }).plugins).toHaveLength(2);
   });
 
   it("reads flags from a plain <script> block with the default reader", () => {

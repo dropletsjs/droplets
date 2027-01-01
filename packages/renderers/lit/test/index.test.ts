@@ -1,7 +1,11 @@
 import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { resolveConfig } from "vite";
 import { describe, expect, it } from "vitest";
 import { validateRenderers } from "@dropletsjs/droplets";
-import { readExportedFlags } from "@dropletsjs/droplets/vite";
+import { droplets, readExportedFlags } from "@dropletsjs/droplets/vite";
 import { lit } from "../src/index.ts";
 
 describe("lit()", () => {
@@ -20,7 +24,34 @@ describe("lit()", () => {
     expect(renderer.packages).toContain("lit");
     expect(renderer.packages).toContain("@dropletsjs/renderer-lit");
     expect(renderer.componentTypes).toBe("@dropletsjs/renderer-lit");
-    expect(renderer.plugins).toHaveLength(1);
+    expect(renderer.plugins).toHaveLength(2);
+  });
+
+  it("has vite dev, not a build, pre-bundle what its browser modules import", () => {
+    expect(lit().plugins).toMatchObject([{ name: "droplets:lit-dependencies", apply: "serve" }, { name: "droplets:lit" }]);
+  });
+
+  it("leaves Lit out of the pre-bundling when it is a client external, as core says in optimizeDeps.exclude", async () => {
+    const root = await mkdtemp(join(tmpdir(), "droplets-lit-"));
+    const dependenciesWith = async (external: string[]) => {
+      const config = await resolveConfig(
+        {
+          configFile: false,
+          root,
+          logLevel: "silent",
+          plugins: [droplets({ renderers: [lit()] })],
+          environments: { client: { build: { rolldownOptions: { external } } } },
+        },
+        "serve",
+      );
+      return config.optimizeDeps.include ?? [];
+    };
+    try {
+      expect(await dependenciesWith([])).toContain("@dropletsjs/renderer-lit > lit");
+      expect(await dependenciesWith(["lit"])).toEqual([]);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
   });
 
   it("sits next to the renderers that claim .ts-like suffixes: .ts stays core's", () => {

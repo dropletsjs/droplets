@@ -49,6 +49,7 @@
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DropletRenderer } from "@dropletsjs/droplets";
+import type { Plugin } from "vite";
 import { litPlugin } from "./plugin.ts";
 import { dropletsError, LIT_PREFIX_INVALID } from "@dropletsjs/droplets/errors";
 
@@ -79,6 +80,41 @@ export type LitRendererOptions = {
 // `src/` and `dist/` both sit directly under the package root.
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
+const PACKAGE = "@dropletsjs/renderer-lit";
+
+const LIT_PACKAGES = ["lit", "lit-html", "lit-element", "@lit/reactive-element", "@lit-labs/ssr-client"];
+
+/**
+ * What the browser modules import, for `vite dev` to pre-bundle: Vite
+ * discovers no dependency from a module in `node_modules`, where a project
+ * has this package, and would serve a second copy of Lit, whose `LitElement`
+ * the component's class does not extend when it is asked for them first.
+ * The directive modules and `@lit/reactive-element` are entries of their own
+ * so that they keep their chunks when a component imports a directive, a
+ * decorator or a library: moved then, they would have Vite reload the page.
+ */
+const BROWSER_DEPENDENCIES = [
+  "lit",
+  "lit/static-html.js",
+  "lit/directive.js",
+  "lit/directive-helpers.js",
+  "lit > @lit/reactive-element",
+  "@lit-labs/ssr-client",
+  "@lit-labs/ssr-client/lit-element-hydrate-support.js",
+].map((id) => `${PACKAGE} > ${id}`);
+
+function browserDependencies(): Plugin {
+  return {
+    name: "droplets:lit-dependencies",
+    apply: "serve",
+    config({ optimizeDeps }) {
+      // Core excludes the client's externals: pre-bundled, they would be a second copy.
+      if (optimizeDeps?.exclude?.some((id) => LIT_PACKAGES.includes(id))) return;
+      return { optimizeDeps: { include: BROWSER_DEPENDENCIES } };
+    },
+  };
+}
+
 /** The Lit renderer, for `droplets({ renderers: [lit()] })`. */
 export function lit(options: LitRendererOptions = {}): DropletRenderer {
   if (options.prefix !== undefined && !/^[a-z][a-z0-9-]*$/.test(options.prefix)) {
@@ -87,9 +123,9 @@ export function lit(options: LitRendererOptions = {}): DropletRenderer {
   return {
     name: "lit",
     extensions: [".lit.ts", ".lit.js"],
-    packages: ["lit", "lit-html", "lit-element", "@lit/reactive-element", "@lit-labs/ssr-client", "@dropletsjs/renderer-lit"],
-    componentTypes: "@dropletsjs/renderer-lit",
-    plugins: [litPlugin(options.prefix !== undefined ? { prefix: options.prefix } : {})],
+    packages: [...LIT_PACKAGES, PACKAGE],
+    componentTypes: PACKAGE,
+    plugins: [browserDependencies(), litPlugin(options.prefix !== undefined ? { prefix: options.prefix } : {})],
     server: resolve(packageRoot, "dist/server.js"),
     client: resolve(packageRoot, "dist/client.js"),
     clientDev: resolve(packageRoot, "dist/client-dev.js"),
