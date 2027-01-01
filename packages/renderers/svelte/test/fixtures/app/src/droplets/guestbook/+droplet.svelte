@@ -15,6 +15,6 @@
   const echo = actionUrl("echo");
 </script>
 
-<form method="post" action={sign} data-testid="sign" use:enhanceDropletForm><input name="name" /><p data-testid="form">{form?.message ?? "none"}</p></form>
-<form method="post" action={leave} data-testid="leave" use:enhanceDropletForm={{ action: "leave" }}></form>
+<form method="post" action={sign} data-testid="sign" {@attach enhanceDropletForm()}><input name="name" /><p data-testid="form">{form?.message ?? "none"}</p></form>
+<form method="post" action={leave} data-testid="leave" {@attach enhanceDropletForm({ action: "leave" })}></form>
 <form method="post" action={echo} data-testid="plain"></form>

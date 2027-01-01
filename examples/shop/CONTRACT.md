@@ -242,7 +242,7 @@ calls a model. The two scripts that wrote them are development tools, run once:
 
 Every form is a plain `<form method="post">` to its droplet's action
 (`actionUrl()`), so the shop works without JavaScript. Once a droplet is
-live, its forms are enhanced (opt-in, per form): `use:enhanceDropletForm`
+live, its forms are enhanced (opt-in, per form): `{@attach enhanceDropletForm(…)}`
 on the product card, `useEnhanceDropletForm` in the cart and the admin's
 `EnhancedForm`, `use:enhanceDropletForm` on the comment form and
 `data-droplet-enhance` on the product page. An enhanced submit posts by

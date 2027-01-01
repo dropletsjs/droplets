@@ -763,7 +763,7 @@ Its `./server` and `./client` exports are the modules core imports by path.
 
 | Package | Factory | Files | Component exports |
 | --- | --- | --- | --- |
-| `@dropletsjs/renderer-svelte` | `svelte({ plugin?, vitePlugin? })` | `.svelte` | `DropletProps<Data, Form>`, `DropletErrorProps` (`children` a `Snippet`); `./form`: `enhanceDropletForm`, a Svelte action (`use:enhanceDropletForm={options}`) |
+| `@dropletsjs/renderer-svelte` | `svelte({ plugin?, vitePlugin? })` | `.svelte` | `DropletProps<Data, Form>`, `DropletErrorProps` (`children` a `Snippet`); `./form`: `enhanceDropletForm`, an attachment (`{@attach enhanceDropletForm(options)}`, `options` an object or a function that returns it) and an action (`use:enhanceDropletForm={options}`) |
 | `@dropletsjs/renderer-vue` | `vue({ plugin?, vitePlugin? })` | `.vue` | `DropletProps<Data, Form>`, `DropletErrorProps`; `./children`: `DropletChildren`; `./form`: `useEnhanceDropletForm(formRef, options?)` |
 | `@dropletsjs/renderer-react` | `react({ plugin?, vitePlugin? })` | `.tsx`, `.jsx` | `DropletProps<Data, Form>`, `DropletErrorProps`; `./form`: `useEnhanceDropletForm(formRef, options?)` |
 | `@dropletsjs/renderer-preact` | `preact({ plugin? })` | `.tsx`, `.jsx` | `DropletProps<Data, Form>`, `DropletErrorProps`; `./form`: `useEnhanceDropletForm(formRef, options?)` |

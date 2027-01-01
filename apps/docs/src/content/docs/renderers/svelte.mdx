@@ -82,7 +82,7 @@ returned; see [Errors](/guides/errors/).
 | Server rendering | yes: `ssr = true`, the default; `ssr = false` mounts it in the browser only |
 | `hydrate` | `true` (the default), `"visible"`, `"interactive"`, `false` |
 | Prerendering | yes: `prerender = true`, once per event `entries` returns: [Prerendering](/guides/prerendering/) |
-| Forms | `use:enhanceDropletForm` of `@dropletsjs/renderer-svelte/form` |
+| Forms | `{@attach enhanceDropletForm(…)}` of `@dropletsjs/renderer-svelte/form`: [Forms](#forms) |
 
 Two mistakes fail `vite build`, and `vite dev` as well, with a message that
 names the fix:
@@ -159,10 +159,8 @@ Other mistakes are ignored, with a warning:
   loaded.
 - **Forms.** `actionUrl("add")` of `$droplets/form`, called in `<script>`,
   gives the URL the form posts to, then `<form method="post" action={add}>`.
-  `use:enhanceDropletForm={{ action: "add" }}` of
-  `@dropletsjs/renderer-svelte/form` sends it with `fetch` and shows the
-  result in place; without `onResult`, it calls `result.update()`. See
-  [Actions](/guides/actions/).
+  `enhanceDropletForm` sends it with `fetch` and shows the result in place:
+  [Forms](#forms).
 - **Hot updates.** Under `vite dev`, with `dev.strategy: "hmr"` (the
   default), an edit to a component goes through `@sveltejs/vite-plugin-svelte`'s
   HMR on any page that loads `index.js` from the dev server. Svelte 5's HMR
@@ -170,6 +168,52 @@ Other mistakes are ignored, with a warning:
   over. An edit to the load brings new `data` and `form` to the live
   component, its state kept; a showing error page is remounted instead. See
   [Hot updates](/guides/development/#hot-updates).
+
+## Forms
+
+`enhanceDropletForm` of `@dropletsjs/renderer-svelte/form` attaches to the
+form. Without `onResult`, it calls `result.update()`:
+
+```svelte
+<script lang="ts">
+  import { actionUrl } from "$droplets/form";
+  import { enhanceDropletForm } from "@dropletsjs/renderer-svelte/form";
+  import type { DropletActions } from "./$types";
+
+  const add = actionUrl<DropletActions>("add");
+</script>
+
+<form method="post" action={add} {@attach enhanceDropletForm<DropletActions>({ action: "add" })}>…</form>
+```
+
+`{@attach enhanceDropletForm(…)}` needs Droplets 1.1.0 and Svelte 5.29. On
+older versions write `use:enhanceDropletForm={options}`, which still works.
+
+Always call it, `{@attach enhanceDropletForm()}` when there are no options:
+`{@attach enhanceDropletForm}` is a type error.
+
+When the options themselves read state that changes, pass a function:
+
+```svelte
+<script lang="ts">
+  // The imports as above.
+  const urls = { add: actionUrl("add"), remove: actionUrl("remove") };
+  let mode = $state<"add" | "remove">("add");
+</script>
+
+<form method="post" action={urls[mode]} {@attach enhanceDropletForm(() => ({ action: mode }))}>…</form>
+```
+
+- **A function** is called as a submit needs its options: `action` and
+  `onSubmit` at the submit, `onResult` once the action answered. The form
+  stays attached when the state changes.
+- **An object** is read when the form is attached, so Svelte attaches the
+  form again when state it reads changes. A submit in flight is neither lost
+  nor sent twice: its result goes to the `onResult` it started with, and the
+  next submit uses the new options.
+
+State read inside `onSubmit` or `onResult` is read when they run, in both.
+What an enhanced form does with each result: [Actions](/guides/actions/).
 
 ## The example
 
