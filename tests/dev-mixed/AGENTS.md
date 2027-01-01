@@ -16,7 +16,7 @@
   Checked by: `test/dev.test.ts`.
 - A droplet that fails to import under `vite dev` fails alone, and answers again once its file is fixed.
   Checked by: `test/dev-isolation.test.ts`.
-- Each renderer starts its droplet on a cold cache and answers a click with the packages installed as real directories in `node_modules`, one project per renderer.
+- Each renderer starts its droplet on a cold cache and answers a click with the packages installed as real directories in `node_modules`, one project per renderer, whether the browser gets the component or the renderer's client first, and without a reload; so does a Vue droplet that uses a Vue library and a Lit one that uses directives.
   Checked by: `test/dev-installed.test.ts`.
 - A dependency Vite finds after `vite dev` started leaves the droplet working once Vite has reloaded the page.
   Checked by: `test/dev-installed.test.ts` ("vite dev finds a React package").

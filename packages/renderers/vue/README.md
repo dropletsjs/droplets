@@ -112,22 +112,24 @@ import only `vue` and `@dropletsjs/droplets/enhance`.
 
 ## Facts
 
-- `vue()` name is `"vue"`. `src/index.ts:85`
-- `vue()` extensions are `[".vue"]`: it claims `+droplet.vue` and `+error.vue`. `src/index.ts:86`
-- `vue()` packages are `vue` and `@dropletsjs/renderer-vue`: another renderer's droplet that imports either fails the build. `src/index.ts:88`, `../../droplets/src/vite/renderer-graphs.ts:77`
-- `vue()` sets no `suffixes` and no `clientSetup`. `src/index.ts:84`
-- `vue()` componentTypes is `@dropletsjs/renderer-vue`: `./$types` takes `DropletProps` and `DropletErrorProps` from it. `src/index.ts:89`, `../../droplets/src/vite/sync-types.ts:47`
-- `vue()` server, client and clientDev are `dist/server.js`, `dist/client.js`, `dist/client-dev.js` under the package root. `src/index.ts:91`
-- `vue()` plugins are one `@vitejs/plugin-vue`; `plugin: false` leaves `plugins` unset. `src/index.ts:90`
-- `vitePlugin` keys other than `customElement` and `features.customElement` reach `@vitejs/plugin-vue` as given. `src/index.ts:71`
-- `vitePlugin.features.customElement` wins over the top-level `vitePlugin.customElement`, which is never passed on. `src/index.ts:71`, `src/index.ts:80`
-- Error page pattern `/[\\/]\+[Ee]rror\.vue$/` is added to the user's `customElement` patterns; `customElement: true` keeps every component in custom-element mode. `src/index.ts:56`, `src/index.ts:65`
-- `readFlags` lives in `src/flags.ts` and reaches core on the renderer object; the package entry does not export it. `src/flags.ts:9`, `src/index.ts:87`
+- `vue()` name is `"vue"`. `src/index.ts:109`
+- `vue()` extensions are `[".vue"]`: it claims `+droplet.vue` and `+error.vue`. `src/index.ts:110`
+- `vue()` packages are `vue` and `@dropletsjs/renderer-vue`: another renderer's droplet that imports either fails the build. `src/index.ts:112`, `../../droplets/src/vite/renderer-graphs.ts:77`
+- `vue()` sets no `suffixes` and no `clientSetup`. `src/index.ts:108`
+- `vue()` componentTypes is `@dropletsjs/renderer-vue`: `./$types` takes `DropletProps` and `DropletErrorProps` from it. `src/index.ts:113`, `../../droplets/src/vite/sync-types.ts:47`
+- `vue()` server, client and clientDev are `dist/server.js`, `dist/client.js`, `dist/client-dev.js` under the package root. `src/index.ts:115`
+- `vue()` plugins are `droplets:vue-dependencies`, then `@vitejs/plugin-vue`; `plugin: false` leaves only the first. `src/index.ts:114`
+- `droplets:vue-dependencies` adds `vue`, this package's `children` and `@vue/shared` to `optimizeDeps.include` under `serve`: Vite discovers no dependency from a module in `node_modules`, where a project has this package. With `vue` alone, a library that imports it (or `@vue/shared`, as Element Plus does), found on the first visit, would reload the page. `src/index.ts:75`
+- `droplets:vue-dependencies` adds nothing when `vue` is in `optimizeDeps.exclude`, where core puts the client's externals: pre-bundled, it would be a second copy. `src/index.ts:74`
+- `vitePlugin` keys other than `customElement` and `features.customElement` reach `@vitejs/plugin-vue` as given. `src/index.ts:95`
+- `vitePlugin.features.customElement` wins over the top-level `vitePlugin.customElement`, which is never passed on. `src/index.ts:95`, `src/index.ts:104`
+- Error page pattern `/[\\/]\+[Ee]rror\.vue$/` is added to the user's `customElement` patterns; `customElement: true` keeps every component in custom-element mode. `src/index.ts:80`, `src/index.ts:89`
+- `readFlags` lives in `src/flags.ts` and reaches core on the renderer object; the package entry does not export it. `src/flags.ts:9`, `src/index.ts:111`
 - `readFlags` reads only the plain `<script>` block, from `vue/compiler-sfc`'s `parse`. `src/flags.ts:10`
 - `readFlags` parses the block as TSX for `lang="tsx"` or `lang="jsx"`, as TypeScript otherwise. `src/flags.ts:14`
 - `readFlags` returns `undefined` for a component without a plain `<script>`. `src/flags.ts:11`
-- `readFlags` ignores flags in comments, `<script setup>` and the template. `test/index.test.ts:55`
-- `DropletProps` has `data` (a promise when mounted, the value when hydrated) and `form?`; no `children`. `src/index.ts:29`
+- `readFlags` ignores flags in comments, `<script setup>` and the template. `test/index.test.ts:95`
+- `DropletProps` has `data` (a promise when mounted, the value when hydrated) and `form?`; no `children`. `src/index.ts:30`
 - Server `render` uses `createSSRApp(component, props)` and `renderToString` of `vue/server-renderer`. `src/server.ts:27`, `src/server.ts:29`
 - Server `render` provides `null` as the children host: `DropletChildren` renders the bare marker. `src/server.ts:28`
 - Server `render` of an error page returns `{ html, head }` with one `<style>` per entry of the component's `styles`; plain HTML when it has none. `src/server.ts:34`
