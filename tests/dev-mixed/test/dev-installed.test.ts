@@ -9,10 +9,15 @@
  * One project per renderer: in a shared one, another droplet's import could
  * register the dependency and hide a missing one. The packages are the
  * packed ones; the frameworks and the packages' own dependencies are the
- * workspace's. Each project starts on a cold cache, and its droplet, one of
- * the fixture's, must show its server markup, hydrate and answer a click,
- * with no error in the console and, but for Lit, every framework module from
- * Vite's optimized dependencies.
+ * workspace's. Each project starts on a cold cache, and its droplet must
+ * show its server markup, hydrate and answer a click, with no error in the
+ * console, no reload and every framework module from Vite's optimized
+ * dependencies.
+ *
+ * The browser asks for the droplet's component and for the renderer's client
+ * at once, and a dependency the component registers first hides one the
+ * renderer does not list. So each project is visited twice, each time on a
+ * cold cache: as the requests come, and with the component compiled last.
  *
  * Two more React projects import a package Vite finds only after it
  * started: it optimizes again and reloads the page, which must not keep a
@@ -27,9 +32,11 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { chromium, type Browser } from "@playwright/test";
 import { listensOn, onFreePort, stopServer } from "@dropletsjs/shared/vitest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 
 type Installed = {
+  /** In the test's title, and the project's folder. */
+  name: string;
   /** The folder under `packages/renderers/`. */
   renderer: string;
   /** Its export, for `renderers: [<factory>()]`. */
@@ -40,23 +47,33 @@ type Installed = {
   text: string;
   /** Handlebars has no state to click. */
   counts?: false;
-  /** The page loads a second copy of the framework, which works. */
-  copies?: true;
+  /** Changes the project once it is written. */
+  change?: (input: ChangeInput) => void;
 };
 
-// Lit's client loads its own `lit-html` next to the component's. Listing it
-// for Vite would have a component with more imports from `lit` optimize the
-// two again, and the page keep the first `client.js`, with a `LitElement`
-// that is no longer the component's.
-const RENDERERS: readonly Installed[] = [
-  { renderer: "react", factory: "react", droplet: "react-hello", text: "React greets the host" },
-  { renderer: "preact", factory: "preact", droplet: "preact-hello", text: "Preact greets the host" },
-  { renderer: "hono-jsx", factory: "honoJsx", droplet: "hono-hello", text: "Hono greets the host" },
-  { renderer: "handlebars", factory: "handlebars", droplet: "hbs-live", text: "Handlebars live greets the host", counts: false },
-  { renderer: "vue", factory: "vue", droplet: "vue-hello", text: "Vue greets the host" },
-  { renderer: "svelte", factory: "svelte", droplet: "svelte-hello", text: "Svelte greets the host" },
-  { renderer: "solid", factory: "solid", droplet: "solid-hello", text: "Solid greets the host" },
-  { renderer: "lit", factory: "lit", droplet: "lit-hello", text: "Lit greets the host", copies: true },
+type ChangeInput = { project: string };
+
+const VUE = { renderer: "vue", factory: "vue", droplet: "vue-hello", text: "Vue greets the host" } as const;
+const LIT = { renderer: "lit", factory: "lit", droplet: "lit-hello", text: "Lit greets the host" } as const;
+
+const PROJECTS: readonly Installed[] = [
+  { name: "react", renderer: "react", factory: "react", droplet: "react-hello", text: "React greets the host" },
+  { name: "preact", renderer: "preact", factory: "preact", droplet: "preact-hello", text: "Preact greets the host" },
+  { name: "hono-jsx", renderer: "hono-jsx", factory: "honoJsx", droplet: "hono-hello", text: "Hono greets the host" },
+  {
+    name: "handlebars",
+    renderer: "handlebars",
+    factory: "handlebars",
+    droplet: "hbs-live",
+    text: "Handlebars live greets the host",
+    counts: false,
+  },
+  { name: "vue", ...VUE },
+  { name: "vue-library", ...VUE, change: useVueLibrary },
+  { name: "svelte", renderer: "svelte", factory: "svelte", droplet: "svelte-hello", text: "Svelte greets the host" },
+  { name: "solid", renderer: "solid", factory: "solid", droplet: "solid-hello", text: "Solid greets the host" },
+  { name: "lit", ...LIT },
+  { name: "lit-directives", ...LIT, change: useLitDirectives },
 ];
 
 const run = promisify(execFile);
@@ -68,6 +85,35 @@ const packages = here("../../../packages");
 const AS_IS = /\/node_modules\/(?:\.vite\/deps\/|@dropletsjs\/|(?:\.pnpm\/[^/]+\/node_modules\/)?vite\/dist\/client\/)/;
 
 let browser: Browser | undefined;
+
+/**
+ * In each project's Vite config: with `COMPONENT_LAST` set, the browser gets
+ * the droplet's component once it has the renderer's modules.
+ */
+const COMPONENT_LAST = `function componentLast() {
+  let compile;
+  let timer;
+  const rendererServed = new Promise((done) => (compile = done));
+  return {
+    name: "component-last",
+    enforce: "pre",
+    apply: () => Boolean(process.env.COMPONENT_LAST),
+    configureServer({ middlewares }) {
+      middlewares.use((request, response, next) => {
+        if (/\\/renderer-[^/]+\\/dist\\//.test(request.url)) {
+          response.on("finish", () => {
+            clearTimeout(timer);
+            timer = setTimeout(compile, 300);
+          });
+        }
+        next();
+      });
+    },
+    async transform(_code, id) {
+      if (this.environment.name === "client" && /\\/\\+droplet\\.(?!server)/.test(id)) await rendererServed;
+    },
+  };
+}`;
 
 type InstallInput = { project: string; path: string };
 
@@ -95,7 +141,7 @@ async function install({ project, path }: InstallInput): Promise<void> {
 
 type WriteProjectInput = Installed & { project: string };
 
-async function writeProject({ project, renderer, factory, droplet }: WriteProjectInput): Promise<void> {
+async function writeProject({ project, renderer, factory, droplet, change }: WriteProjectInput): Promise<void> {
   mkdirSync(project, { recursive: true });
   for (const path of ["package.json", "droplets.config.ts", "src/lib", `src/droplets/${droplet}`]) {
     cpSync(here(`fixture/${path}`), join(project, path), { recursive: true });
@@ -107,10 +153,100 @@ import { droplets } from "@dropletsjs/droplets/vite";
 import { node } from "@dropletsjs/adapter-node";
 import { ${factory} } from "@dropletsjs/renderer-${renderer}";
 
-export default defineConfig({ plugins: [droplets({ adapter: node(), renderers: [${factory}()] })] });
+${COMPONENT_LAST}
+
+export default defineConfig({ plugins: [componentLast(), droplets({ adapter: node(), renderers: [${factory}()] })] });
 `,
   );
   for (const path of ["droplets", "adapters/node", `renderers/${renderer}`]) await install({ project, path });
+  change?.({ project });
+}
+
+type AddPackageInput = { project: string; name: string; code: string };
+
+/** A package of one module in the project's `node_modules`. */
+function addPackage({ project, name, code }: AddPackageInput): void {
+  const target = join(project, "node_modules", name);
+  mkdirSync(target, { recursive: true });
+  writeFileSync(join(target, "package.json"), JSON.stringify({ name, version: "1.0.0", type: "module", exports: "./index.js" }));
+  writeFileSync(join(target, "index.js"), code);
+}
+
+/** The library imports `@vue/shared` too, as Element Plus does: it exports what `vue` does not. */
+function useVueLibrary({ project }: ChangeInput): void {
+  const vue = realpathSync(here("../node_modules/vue"));
+  mkdirSync(join(project, "node_modules/@vue"), { recursive: true });
+  symlinkSync(realpathSync(join(vue, "../@vue/shared")), join(project, "node_modules/@vue/shared"), "dir");
+  addPackage({
+    project,
+    name: "vue-tally",
+    code: `import { NOOP } from "@vue/shared";
+import { defineComponent, h, ref } from "vue";
+
+export const Tally = defineComponent(() => {
+  const tally = ref(0);
+  NOOP();
+  return () => h("button", { type: "button", onClick: () => tally.value++ }, tally.value);
+});
+`,
+  });
+  writeFileSync(
+    join(project, `src/droplets/${VUE.droplet}/+droplet.vue`),
+    `<script lang="ts">
+export const ssr = true;
+export const hydrate = true;
+</script>
+
+<script setup lang="ts">
+import { DropletChildren } from "@dropletsjs/renderer-vue/children";
+import { Tally } from "vue-tally";
+</script>
+
+<template>
+  <section>
+    <p data-text>${VUE.text}</p>
+    <Tally />
+    <DropletChildren />
+  </section>
+</template>
+`,
+  );
+}
+
+function useLitDirectives({ project }: ChangeInput): void {
+  writeFileSync(
+    join(project, `src/droplets/${LIT.droplet}/+droplet.lit.ts`),
+    `import { html } from "lit";
+import { state } from "lit/decorators.js";
+import { classMap } from "lit/directives/class-map.js";
+import { repeat } from "lit/directives/repeat.js";
+import { DropletElement } from "@dropletsjs/renderer-lit/element";
+
+export const ssr = true;
+export const hydrate = true;
+
+export default class Hello extends DropletElement<{ data: { word: string } }> {
+  declare count: number;
+
+  constructor() {
+    super();
+    this.count = 0;
+  }
+
+  override render() {
+    return html\`
+      <section class=\${classMap({ odd: this.count % 2 === 1 })}>
+        <p data-text>${LIT.text}</p>
+        \${repeat(["a", "b"], (letter) => html\`<i>\${letter}</i>\`)}
+        <button type="button" @click=\${() => (this.count += 1)}>\${this.count}</button>
+      </section>
+    \`;
+  }
+}
+
+state()(Hello.prototype, "count");
+`,
+  );
 }
 
 beforeAll(async () => {
@@ -123,7 +259,7 @@ afterAll(async () => {
   rmSync(root, { recursive: true, force: true });
 });
 
-type ServeInput = { project: string; droplet: string };
+type ServeInput = { project: string; droplet: string; componentLast?: boolean };
 
 type Served = {
   /** The host page, on another origin, with the droplet's fragment in it. */
@@ -133,8 +269,9 @@ type Served = {
   stop: () => Promise<void>;
 };
 
-/** `vite dev` in `project`, and a host page that embeds `droplet`. */
-async function serve({ project, droplet }: ServeInput): Promise<Served> {
+/** `vite dev` in `project`, on a cold cache, and a host page that embeds `droplet`. */
+async function serve({ project, droplet, componentLast = false }: ServeInput): Promise<Served> {
+  rmSync(join(project, "node_modules/.vite"), { recursive: true, force: true });
   let server: ChildProcess | undefined;
   let output = "";
   let origin = "";
@@ -173,7 +310,12 @@ async function serve({ project, droplet }: ServeInput): Promise<Served> {
         server = spawn(here("../node_modules/.bin/vite"), ["--strictPort"], {
           cwd: project,
           stdio: ["ignore", "pipe", "pipe"],
-          env: { ...process.env, DEV_MIXED_PORT: String(port), DEV_MIXED_HOST: new URL(hostUrl).origin },
+          env: {
+            ...process.env,
+            DEV_MIXED_PORT: String(port),
+            DEV_MIXED_HOST: new URL(hostUrl).origin,
+            COMPONENT_LAST: componentLast ? "1" : "",
+          },
         });
         server.stdout?.on("data", (chunk) => (output += chunk));
         server.stderr?.on("data", (chunk) => (output += chunk));
@@ -187,22 +329,26 @@ async function serve({ project, droplet }: ServeInput): Promise<Served> {
   return { hostUrl, output: () => output, stop };
 }
 
-describe.each(RENDERERS)("vite dev with $renderer installed in node_modules", (installed) => {
-  const { renderer, droplet, text, counts = true, copies = false } = installed;
-  const project = join(root, renderer);
+describe.each(PROJECTS)("vite dev with $name installed in node_modules", (installed) => {
+  const { name, renderer, droplet, text, counts = true } = installed;
+  const project = join(root, name);
   let served: Served | undefined;
 
-  beforeAll(async () => {
-    await writeProject({ ...installed, project });
-    served = await serve({ project, droplet });
+  beforeAll(() => writeProject({ ...installed, project }));
+
+  afterEach(async () => {
+    await served?.stop();
+    served = undefined;
   });
 
-  afterAll(() => served?.stop());
-
-  it("starts on a cold cache, keeps the server's markup and answers a click", async () => {
+  it.each([
+    { order: "as the requests come", componentLast: false },
+    { order: "the component compiled last", componentLast: true },
+  ])("starts on a cold cache, keeps the server's markup and answers a click: $order", async ({ componentLast }) => {
     const manifest = join(project, `node_modules/@dropletsjs/renderer-${renderer}/package.json`);
     expect(realpathSync(manifest), "the renderer is a directory, not a link").toBe(manifest);
-    const { hostUrl, output } = served!;
+    served = await serve({ project, droplet, componentLast });
+    const { hostUrl, output } = served;
     expect(await (await fetch(hostUrl)).text(), output().slice(-1_000)).toContain(text);
 
     const page = await browser!.newPage();
@@ -214,8 +360,7 @@ describe.each(RENDERERS)("vite dev with $renderer installed in node_modules", (i
     });
     page.on("request", (request) => {
       const { pathname } = new URL(request.url());
-      if (!copies && pathname.includes("/node_modules/") && !AS_IS.test(pathname))
-        unbundled.add(pathname.replace(/^.*\/node_modules\//, ""));
+      if (pathname.includes("/node_modules/") && !AS_IS.test(pathname)) unbundled.add(pathname.replace(/^.*\/node_modules\//, ""));
     });
     await page.goto(hostUrl);
 
@@ -241,27 +386,21 @@ describe.each(RENDERERS)("vite dev with $renderer installed in node_modules", (i
       text: [text],
     });
     expect(output()).not.toContain("Failed to resolve dependency");
+    expect(output()).not.toContain("optimized dependencies changed. reloading");
     await page.close();
   });
 });
-
-type AddTallyInput = { project: string };
 
 /**
  * `late-tally`, a React package in the project's `node_modules` that Vite
  * does not know until a droplet imports it. It imports `react/jsx-runtime`
  * too: with `react` alone Vite adds the package without a reload.
  */
-function addTally({ project }: AddTallyInput): void {
-  const target = join(project, "node_modules/late-tally");
-  mkdirSync(target, { recursive: true });
-  writeFileSync(
-    join(target, "package.json"),
-    JSON.stringify({ name: "late-tally", version: "1.0.0", type: "module", exports: "./index.js" }),
-  );
-  writeFileSync(
-    join(target, "index.js"),
-    `import { useState } from "react";
+function addTally({ project }: ChangeInput): void {
+  addPackage({
+    project,
+    name: "late-tally",
+    code: `import { useState } from "react";
 import { jsx } from "react/jsx-runtime";
 
 export function Tally() {
@@ -269,7 +408,7 @@ export function Tally() {
   return jsx("button", { type: "button", onClick: () => setTally((n) => n + 1), children: tally });
 }
 `,
-  );
+  });
 }
 
 const TALLY_DROPLET = `/** @jsxImportSource react */
@@ -294,7 +433,7 @@ describe.each([
   { when: "on the first request, on a cold cache", folder: "react-late", edited: false },
   { when: "in an edit while it runs", folder: "react-edited", edited: true },
 ])("vite dev finds a React package $when", ({ folder, edited }) => {
-  const installed: Installed = { renderer: "react", factory: "react", droplet: "react-hello", text: "React greets the host" };
+  const installed: Installed = { name: folder, renderer: "react", factory: "react", droplet: "react-hello", text: "React greets the host" };
   const { droplet } = installed;
   const project = join(root, folder);
   const component = join(project, `src/droplets/${droplet}/+droplet.tsx`);

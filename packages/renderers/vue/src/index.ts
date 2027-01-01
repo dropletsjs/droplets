@@ -23,6 +23,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import vuePlugin, { type Options } from "@vitejs/plugin-vue";
 import type { DropletRenderer } from "@dropletsjs/droplets";
+import type { Plugin } from "vite";
 import { readFlags } from "./flags.ts";
 
 /** The props of `+droplet.vue`: `data` from the loads (a promise when mounted, the value when hydrated). For `defineProps<DropletProps<…>>()`. */
@@ -52,6 +53,29 @@ export type VueRendererOptions = {
 
 // `src/` and `dist/` both sit directly under the package root.
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+
+const PACKAGE = "@dropletsjs/renderer-vue";
+
+/**
+ * What the browser modules import, for `vite dev` to pre-bundle: Vite
+ * discovers no dependency from a module in `node_modules`, where a project
+ * has this package, and would serve a second copy of Vue when it is asked
+ * for them before the component. The last two keep Vue's chunks as they are
+ * when Vite finds a library that imports Vue, or else it reloads the page:
+ * with `/children` two entries share Vue from the start, and `@vue/shared`
+ * exports more than `vue` passes on, which Element Plus imports.
+ */
+function browserDependencies(): Plugin {
+  return {
+    name: "droplets:vue-dependencies",
+    apply: "serve",
+    config({ optimizeDeps }) {
+      // Core excludes the client's externals: pre-bundled, Vue would be a second copy.
+      if (optimizeDeps?.exclude?.includes("vue")) return;
+      return { optimizeDeps: { include: [`${PACKAGE} > vue`, `${PACKAGE}/children`, `${PACKAGE} > vue > @vue/shared`] } };
+    },
+  };
+}
 
 const ERROR_COMPONENT = /[\\/]\+[Ee]rror\.vue$/;
 
@@ -87,7 +111,7 @@ export function vue({ plugin, vitePlugin = {} }: VueRendererOptions = {}): Dropl
     readFlags,
     packages: ["vue", "@dropletsjs/renderer-vue"],
     componentTypes: "@dropletsjs/renderer-vue",
-    ...(plugin === false ? {} : { plugins: [vuePlugin(pluginOptions)] }),
+    plugins: [browserDependencies(), ...(plugin === false ? [] : [vuePlugin(pluginOptions)])],
     server: resolve(packageRoot, "dist/server.js"),
     client: resolve(packageRoot, "dist/client.js"),
     clientDev: resolve(packageRoot, "dist/client-dev.js"),
