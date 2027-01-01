@@ -292,7 +292,7 @@ routes from a host's side.
 | `GET /assets/public/*` | The project's `public/` folder, with an `ETag`; `304` when `If-None-Match` matches. Nothing of `public/` is served at the root. | `publicCacheControl` |
 | `GET /assets/prerendered/<id>/<file>` | An entry's render written as a [static file](/guides/prerendering/#static-files) (`<file>.html`, also served), with an `ETag`; `304` when `If-None-Match` matches. Only with `location` and `host` set. | `fragmentCacheControl`, with `no-transform` |
 | `GET /index.css` | An `@import` of the shared stylesheet (`css.path`), for a page that links it itself; in a build, the file `dist/client/index.css`. `404` when there is none or it is empty. | `no-store` |
-| `GET /droplets/:id/client.js` | The droplet's browser bundle; `404` for an unknown droplet or `hydrate = false`. | `public, max-age=2592000, immutable` |
+| `GET /droplets/:id/client.js` | The droplet's browser bundle; `404` for an unknown droplet or `hydrate = false`. | `public, max-age=2592000, immutable`; `no-store` under `vite dev` |
 | `GET /droplets/:id/style.css` | An `@import` of each of the droplet's stylesheets; `404` when it has none, and always under `vite dev`. | `public, max-age=2592000, immutable` |
 | `GET /droplets/:id` | The fragment: the element with the markup, its inline data and context. Props from the query, else the base64 JSON `x-droplet-props` header. | `fragmentCacheControl` |
 | `POST /droplets/:id` | With a JSON body `{ props?, host? }` (or `{ context: { props, host } }`): the fragment. With a form body: an [action](#form-actions). `text/plain` answers `415`; a JSON body with `?/name` answers `400`. | `fragmentCacheControl` |
